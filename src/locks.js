@@ -73,6 +73,8 @@ class LockMonitor {
     this.os = null;
     this.timer = null;
     this.failures = 0;
+    this.gen = 0; // bumped when the app changes Caps Lock itself; older in-flight OS queries are discarded
+    this.querying = null; // one OS query at a time (shared by the poll and explicit refreshes)
     // macOS fallback when the IOKit Caps Lock helper is unavailable: Caps Lock is tracked in the app.
     // The internal state follows the real Caps Lock when the OS state changes (physical key), and the
     // on-screen key flips the internal state.
@@ -98,8 +100,36 @@ class LockMonitor {
     return null;
   }
 
+  // The app itself changed the lock state (e.g. the on-screen Caps Lock key): apply it now and drop any OS
+  // query that started before, so a stale answer cannot flip the LED back.
+  holdCaps(on) { this.capsHeld = !!on; }
+
+  setCaps(on) {
+    this.gen++;
+    this.internal.caps = !!on;
+    if (this.os) this.os = Object.assign({}, this.os, { caps: !!on });
+    if (this.capsFallback) this.lastOsCaps = !!on;
+    return this.state();
+  }
+
+  // Serialize OS queries: concurrent callers share the running query.
+  queryOnce() {
+    if (!this.querying) {
+      this.querying = this.queryOS().finally(() => { this.querying = null; });
+    }
+    return this.querying;
+  }
+
   async refresh() {
-    const os = await this.queryOS();
+    const gen = this.gen;
+    // If a query is already running it may have started before this refresh; wait for it, then query afresh.
+    if (this.querying) { try { await this.querying; } catch (e) { /* ignore */ } }
+    let os = await this.queryOnce();
+    if (gen !== this.gen) return this.state();
+    if (os && this.capsHeld && typeof os.caps === 'boolean') {
+      // An on-screen Caps Lock toggle is in progress: keep the shown Caps state, take the other locks.
+      os = Object.assign({}, os, { caps: !!this.state().caps });
+    }
     if (os) {
       if (this.capsFallback && typeof os.caps === 'boolean') {
         if (this.lastOsCaps !== null && os.caps !== this.lastOsCaps) this.internal.caps = os.caps; // physical Caps Lock changed

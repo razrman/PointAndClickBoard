@@ -8,21 +8,22 @@ function showTrafficLights(layoutStyle) {
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// Zoom (green dot): stretch the window to the full width of the work area, keeping the layout's aspect ratio
-// and scaling the keys with it. If that would make it taller than the work area, fit the height instead.
-// Not clamped to the normal MAX_SCALE, so wide displays really get the full width. Result is placed at the
-// left edge of the work area, bottom edge kept where it was (clamped into the work area).
+// Zoom (green dot, and the Zoom menu item): the keyboard spans the FULL width of the current display's
+// work area, docked at the bottom, with a height of 1/3 of the work area's height. Proportions are not
+// kept: the keys stretch horizontally to fill the width.
+// Returns the bounds plus the vertical scale (CSS zoom) that makes the layout fill the height. The
+// renderer lays the content out at width / vscale CSS px, so it fills the full width after zooming.
 function zoomBounds(cur, mode, baseSize, wa) {
   const b = baseSize(mode);
-  let scale = wa.width / b.width;
-  if (b.height * scale > wa.height) scale = wa.height / b.height;
-  scale = Math.max(0.1, scale);
-  const width = Math.min(wa.width, Math.round(b.width * scale));
-  const height = Math.min(wa.height, Math.round(b.height * scale));
-  let y = cur.y + cur.height - height;
-  if (y + height > wa.y + wa.height) y = wa.y + wa.height - height;
-  if (y < wa.y) y = wa.y;
-  return { bounds: { x: wa.x, y: Math.round(y), width: width, height: height }, scale: round2(scale) };
+  const width = Math.round(wa.width);
+  const height = Math.max(1, Math.round(wa.height / 3));
+  const vscale = Math.max(0.1, height / b.height);
+  return {
+    bounds: { x: Math.round(wa.x), y: Math.round(wa.y + wa.height - height), width: width, height: height },
+    scale: round2(vscale),
+    vscale: vscale,
+    layoutWidth: width / vscale,
+  };
 }
 
 module.exports = { showTrafficLights, zoomBounds };

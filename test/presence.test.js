@@ -15,30 +15,44 @@ test('macOS tray uses the template image, Windows/Linux the colour icon', () => 
   assert.strictEqual(P.trayIconName('linux'), 'tray.png');
 });
 
-test('tray menu has Show Keyboard, Hide Keyboard and Quit, wired to the actions', () => {
+test('tray menu has one Show/Hide toggle, Active/Typing mode and Quit', () => {
   const calls = [];
-  const actions = { show: () => calls.push('show'), hide: () => calls.push('hide'), quit: () => calls.push('quit') };
-  const menu = P.trayMenuTemplate(actions, true);
-  assert.deepStrictEqual(menu.filter((i) => i.type !== 'separator').map((i) => i.label), ['Show Keyboard', 'Hide Keyboard', 'Quit']);
-  menu.forEach((i) => { if (i.click) i.click(); });
-  assert.deepStrictEqual(calls, ['show', 'hide', 'quit']);
+  const actions = { show: () => calls.push('show'), hide: () => calls.push('hide'), quit: () => calls.push('quit'), toggleMode: () => calls.push('mode') };
+  const vis = P.trayMenuTemplate(actions, true, false);
+  assert.deepStrictEqual(vis.filter((i) => i.type !== 'separator').map((i) => i.label), ['Hide Keyboard', 'Switch to Active Mode', 'Quit']);
+  const hid = P.trayMenuTemplate(actions, false, true);
+  assert.deepStrictEqual(hid.filter((i) => i.type !== 'separator').map((i) => i.label), ['Show Keyboard', 'Switch to Typing Mode', 'Quit']);
+  vis.forEach((i) => { if (i.click) i.click(); });
+  hid[0].click();
+  assert.deepStrictEqual(calls, ['hide', 'mode', 'quit', 'show']);
 });
 
-test('tray menu enables Show when hidden and Hide when visible', () => {
-  const vis = P.trayMenuTemplate({}, true);
-  assert.strictEqual(vis.find((i) => i.id === 'show').enabled, false);
-  assert.strictEqual(vis.find((i) => i.id === 'hide').enabled, true);
-  const hid = P.trayMenuTemplate({}, false);
-  assert.strictEqual(hid.find((i) => i.id === 'show').enabled, true);
-  assert.strictEqual(hid.find((i) => i.id === 'hide').enabled, false);
+test('Dock menu has only one Show/Hide toggle (macOS adds Quit)', () => {
+  const calls = [];
+  const a = { show: () => calls.push('show'), hide: () => calls.push('hide'), quit: () => calls.push('quit') };
+  const vis = P.dockMenuTemplate(a, true);
+  const hid = P.dockMenuTemplate(a, false);
+  assert.deepStrictEqual(vis.map((i) => i.label), ['Hide Keyboard']);
+  assert.deepStrictEqual(hid.map((i) => i.label), ['Show Keyboard']);
+  vis[0].click(); hid[0].click();
+  assert.deepStrictEqual(calls, ['hide', 'show']);
 });
 
-test('Dock menu has Show Keyboard, Hide Keyboard and Quit', () => {
-  const calls = [];
-  const menu = P.dockMenuTemplate({ show: () => calls.push('show'), hide: () => calls.push('hide'), quit: () => calls.push('quit') });
-  assert.deepStrictEqual(menu.filter((i) => i.type !== 'separator').map((i) => i.label), ['Show Keyboard', 'Hide Keyboard', 'Quit']);
-  menu.forEach((i) => { if (i.click) i.click(); });
-  assert.deepStrictEqual(calls, ['show', 'hide', 'quit']);
+test('gear menu is the full menu', () => {
+  const labels = P.gearMenuTemplate({}, { visible: true, calc: null }).map((i) => i.label).filter(Boolean);
+  for (const l of ['Hide Keyboard', 'Layout', 'Panels', 'Calculator', 'Zoom (full width, bottom third)', 'On-Screen Keyboard Help', 'About On-Screen Keyboard', 'Quit']) {
+    assert.ok(labels.includes(l), l);
+  }
+  assert.ok(labels.some((l) => l.startsWith('Active Mode')));
+  const calc = P.gearMenuTemplate({}, {}).find((i) => i.label === 'Calculator').submenu.map((i) => i.label);
+  assert.deepStrictEqual(calc.filter(Boolean), ['Keyboard (calculator off)', 'Standard', 'Scientific', 'Programmer', 'Paper Tape']);
+});
+
+test('macOS app menu bar has only the app, Edit and Help menus', () => {
+  const m = P.appMenuTemplate({}, 'On-Screen Keyboard');
+  assert.deepStrictEqual(m.map((i) => i.label), ['On-Screen Keyboard', 'Edit', 'Help']);
+  assert.deepStrictEqual(m[0].submenu.filter((i) => i.type !== 'separator').map((i) => i.label || i.role), ['About On-Screen Keyboard', 'hide', 'hideOthers', 'unhide', 'Quit On-Screen Keyboard']);
+  assert.deepStrictEqual(m[2].submenu.map((i) => i.label), ['On-Screen Keyboard Help', 'On-Screen Keyboard on GitHub']);
 });
 
 test('tray icon files exist', () => {

@@ -1,0 +1,248 @@
+<!doctype html><html><head><meta charset="utf-8"><title>On-Screen Keyboard Help</title><style>body{font:15px/1.55 -apple-system,"Segoe UI",Ubuntu,sans-serif;color:#1d1d1f;margin:0;background:#fff}
+main{max-width:920px;margin:0 auto;padding:24px 32px 60px}
+h1{font-size:30px} h2{margin-top:34px;border-bottom:1px solid #e3e3e8;padding-bottom:4px}
+img{max-width:100%;border:1px solid #ddd;border-radius:8px;margin:6px 0}
+figure{margin:10px 0}
+code{background:#f2f2f5;border-radius:4px;padding:1px 4px;font-size:13px}
+pre{background:#f6f6f8;border:1px solid #e3e3e8;border-radius:8px;padding:10px 12px;overflow:auto}
+pre code{background:none;padding:0}
+table{border-collapse:collapse} td,th{border:1px solid #ddd;padding:4px 8px;text-align:left}
+a{color:#0a58ca}</style></head><body><main>
+<h1 id="on-screen-keyboard">On-Screen Keyboard</h1>
+<p>A small always-on-top virtual keyboard for <strong>Windows, macOS and Linux (X11)</strong>, built with Electron. Click its keys with the mouse and the characters are typed into the app you were already using: in Typing mode the keyboard never takes focus.</p>
+<figure><img alt="The Mac layout" src="guide-mac.png"></figure>
+<h2 id="contents">Contents</h2>
+<ul>
+<li><a href="#install-on-macos-dmg">Install on macOS</a></li>
+<li><a href="#first-launch">First launch</a></li>
+<li><a href="#typing-letters-and-symbols">Typing: letters and symbols</a></li>
+<li><a href="#modifiers-shortcuts-and-function-keys">Modifiers, shortcuts and function keys</a></li>
+<li><a href="#lock-lights">Lock lights</a></li>
+<li><a href="#mac-and-pc-layouts">Mac and PC layouts</a></li>
+<li><a href="#cursor-keys-and-numeric-keypad">Cursor keys and numeric keypad</a></li>
+<li><a href="#clipboard-history">Clipboard history</a></li>
+<li><a href="#calculator-and-paper-tape">Calculator and paper tape</a></li>
+<li><a href="#password-generator">Password generator</a></li>
+<li><a href="#moving-resizing-and-scaling">Moving, resizing and scaling</a></li>
+<li><a href="#window-switcher-sidebar">Window switcher sidebar</a></li>
+<li><a href="#physical-key-animation">Physical-key animation</a></li>
+<li><a href="#dock-taskbar-and-menu-bar-icons">Dock, taskbar and menu-bar icons</a></li>
+<li><a href="#mac-window-dots">Mac window dots</a></li>
+<li><a href="#gear-menu">Gear menu</a></li>
+<li><a href="#typing-mode-and-active-mode">Typing mode and Active mode</a></li>
+<li><a href="#about-and-help">About and Help</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+<li><a href="#building-from-source">Building from source</a></li>
+<li><a href="#stable-local-signing-on-macos-keeps-permissions-across-updates">Stable local signing on macOS</a></li>
+<li><a href="#license-and-credits">License and credits</a></li>
+</ul>
+<h2 id="install-on-macos-dmg">Install on macOS (DMG)</h2>
+<ol>
+<li>Open <strong>On-Screen-Keyboard-1.1.5-arm64.dmg</strong> and drag <strong>On-Screen Keyboard</strong> to <strong>Applications</strong>.</li>
+<li>First launch: in Applications, <strong>right-click</strong> the app, choose <strong>Open</strong>, then <strong>Open</strong> again. The app is signed with a local self-signed certificate and is not notarized, so a normal double-click is refused the first time.</li>
+<li>Allow <strong>On-Screen Keyboard</strong> in <strong>System Settings &gt; Privacy &amp; Security &gt; Accessibility</strong> (typing and raising windows), <strong>Screen &amp; System Audio Recording</strong> (window thumbnails) and <strong>Input Monitoring</strong> (animating the physical keys). The app asks for Accessibility on first launch.</li>
+<li>Quit and reopen the app.</li>
+</ol>
+<p>An installed app is better than <code>npm start</code>: when started with <code>npm start</code>, macOS checks the permissions of the plain Electron bundle (or of the terminal that launched it).</p>
+<p>On Windows use the NSIS installer or the portable <code>.exe</code>; on Linux the AppImage or <code>.deb</code>.</p>
+<h2 id="first-launch">First launch</h2>
+<p>The keyboard opens near the bottom of the screen. Drag its top bar to move it. Click a key and the character goes to the app in front. The top bar holds, from left to right on the Mac layout: the three window dots, the gear menu, the title, the lock lights, the size buttons (<strong>A−</strong>, <strong>125%</strong>, <strong>A+</strong>), <strong>Keys</strong> (physical-key animation), <strong>Calc</strong>, <strong>Clipboard</strong>, the <strong>Typing / Active</strong> mode button and the <strong>i</strong> (About) button. On Windows and Linux the gear is at the upper right, next to the <strong>✕</strong> button.</p>
+<h2 id="typing-letters-and-symbols">Typing: letters and symbols</h2>
+<ul>
+<li><strong>Letters (ABC)</strong>: QWERTY with a number row, Shift, Caps, Tab, Backspace, Enter and Space.</li>
+<li><strong>Symbols (#+=)</strong>: punctuation, currency and special characters such as © ® ™ ° ± × ÷. The purple <strong>#+=</strong> / <strong>ABC 123</strong> key switches between the two.</li>
+<li><strong>Shift</strong> is one-shot: click it, then a letter. <strong>Caps</strong> stays on until clicked again.</li>
+<li>Hold <strong>Backspace</strong>, the arrow keys or numpad digits to repeat.</li>
+</ul>
+<figure><img alt="Letters layout" src="1-qwerty.png"></figure>
+<figure><img alt="Symbols layout" src="2-symbols.png"></figure>
+<h2 id="modifiers-shortcuts-and-function-keys">Modifiers, shortcuts and function keys</h2>
+<ul>
+<li><strong>Ctrl</strong>, <strong>Alt/Option</strong> and <strong>Cmd/Win/Super</strong> are sticky. Tap one to apply it to the next key (it lights blue), then it releases. Double-tap within 0.4 s to lock it (green outline) until tapped again. Modifiers combine with each other and with Shift, for example Ctrl+Shift+T, Cmd+Tab or Alt+F4.</li>
+<li>The shortcut row sends <strong>Undo, Cut, Copy, Paste and Select All</strong> with Cmd on macOS and Ctrl on Windows/Linux, labelled to match.</li>
+<li><strong>Esc and F1-F12</strong> (F1-F15 on the Mac layout) are on the top row.</li>
+</ul>
+<figure><img alt="Sticky modifiers armed" src="20-modifiers-armed.png"></figure>
+<h2 id="lock-lights">Lock lights</h2>
+<p>The top bar shows the lock lights: <strong>Caps</strong> on the Mac layout; <strong>Num</strong>, <strong>Caps</strong> and <strong>Scroll</strong> on the PC layout. They follow the real system state.</p>
+<p><strong>Caps Lock on macOS</strong>: one click on the on-screen caps lock key toggles the real macOS Caps Lock, and the light and letter case change immediately. Clicking it again turns it off, even if you click twice quickly. Moving the mouse over the keys never changes Caps Lock. The physical Caps Lock key keeps working and the light follows it. The toggle uses a small bundled helper (<code>native/capshelper</code>, IOKit); if the helper is unavailable the app tracks Caps Lock itself.</p>
+<h2 id="mac-and-pc-layouts">Mac and PC layouts</h2>
+<ul>
+<li><strong>Mac layout</strong> (macOS): looks like an Apple Magic Keyboard: lowercase labels (esc, tab, caps lock, shift, return, delete), fn, control, option and command keys, and the three window dots at the upper left.</li>
+<li><strong>PC layout</strong> (Windows and Linux): Esc, F1-F12, PrtSc, ScrLk, Pause, and Ctrl, Win/Super, Alt and Menu keys. On Linux the Super keys show <strong>Tux</strong>.</li>
+<li>Set <code>OSK_LAYOUT=mac|pc|win|linux</code> to preview another platform's layout.</li>
+</ul>
+<figure><img alt="Mac layout with the side panel" src="25-mac-expanded.png"></figure>
+<figure><img alt="PC layout on Windows" src="21-pc-windows-qwerty.png"></figure>
+<figure><img alt="PC layout on Linux with Tux" src="23-pc-linux-qwerty.png"></figure>
+<h2 id="cursor-keys-and-numeric-keypad">Cursor keys and numeric keypad</h2>
+<p>The <strong>▸</strong> button on the right edge expands a panel with the navigation cluster (Ins/fn, Home, PgUp, Del, End, PgDn), inverted-T arrow keys and a numeric keypad. The window widens to the right. The <strong>◂</strong> button collapses it. The state is remembered for the session.</p>
+<figure><img alt="Cursor keys and numeric keypad" src="4-cursor-numpad-expanded.png"></figure>
+<h2 id="clipboard-history">Clipboard history</h2>
+<p><strong>Clipboard ▾</strong> shows the last 20 unique texts copied to the clipboard, each with <strong>Paste</strong> (pastes it into the app in front) and a remove button, plus <strong>Clear history</strong>. The history is kept in memory only and never written to disk. It sees everything you copy, including passwords, so clear it when needed.</p>
+<figure><img alt="Clipboard history" src="3-history-dropdown.png"></figure>
+<h2 id="calculator-and-paper-tape">Calculator and paper tape</h2>
+<p><strong>Calc</strong> replaces the keyboard with a calculator:</p>
+<ul>
+<li><strong>Standard</strong>: arithmetic, %, ±, parentheses, memory.</li>
+<li><strong>Scientific</strong>: trigonometry, DEG/RAD, powers, roots, logarithms, factorial, π and e.</li>
+<li><strong>Programmer</strong>: BIN / OCT / DEC / HEX, word sizes, AND OR XOR NOT, shifts, and a Base64 encoder/decoder.</li>
+</ul>
+<p><strong>Copy</strong> puts the result on the clipboard; <strong>Type result</strong> types it into the active app.</p>
+<p>The <strong>paper tape</strong> beside the calculator prints each calculation like a receipt. Scroll it with the wheel or arrows, click an entry to reuse its result, and use <strong>Copy tape</strong> or <strong>Clear tape</strong>. <strong>Tape</strong> shows or hides it.</p>
+<figure><img alt="Calculator: Standard" src="9-calc-standard.png"></figure>
+<figure><img alt="Calculator: Scientific" src="10-calc-scientific.png"></figure>
+<figure><img alt="Calculator: Programmer" src="11-calc-programmer.png"></figure>
+<figure><img alt="Calculator paper tape" src="27-calc-paper-tape.png"></figure>
+<h2 id="password-generator">Password generator</h2>
+<p>The <strong>Gen Password</strong> key on the symbols layout opens the generator: length 8-64 (default 18), optional symbols (shell-safe by default), and an option to exclude look-alike characters. A new password is shown masked, copied to the clipboard and added to the clipboard history masked with a lock. Randomness comes from <code>crypto.getRandomValues</code>. Passwords are never logged.</p>
+<figure><img alt="Password generator" src="7-password-generator.png"></figure>
+<h2 id="moving-resizing-and-scaling">Moving, resizing and scaling</h2>
+<p>Drag the top bar to move the window. Drag any edge or corner, or the grip in the bottom-right corner, to resize; the keys scale proportionally. <strong>A−</strong> and <strong>A+</strong> step the scale by 10% between 80% and 250%, and the percentage button resets to 125%. Size and position are remembered.</p>
+<figure><img alt="175% scale" src="14-scale-175.png"></figure>
+<h2 id="window-switcher-sidebar">Window switcher sidebar</h2>
+<p>The <strong>◂</strong> button on the left edge opens a sidebar of live thumbnails of your open windows, with app icon and title. Click a thumbnail to bring that window to the front. On macOS this needs Screen &amp; System Audio Recording permission. The screenshots use synthetic demo windows (<code>OSK_DEMO_WINDOWS=1</code>), never a real desktop.</p>
+<figure><img alt="Window switcher sidebar" src="17-window-sidebar.png"></figure>
+<h2 id="physical-key-animation">Physical-key animation</h2>
+<p>While you type on the real keyboard, the matching on-screen keys press down and light up. Turn it off with <strong>Keys</strong>. The app only maps each physical key to an on-screen key to animate it; keystrokes are never logged or stored. On macOS this needs Input Monitoring.</p>
+<figure><img alt="Physical keys animated" src="26-physical-keys-animated.png"></figure>
+<h2 id="dock-taskbar-and-menu-bar-icons">Dock, taskbar and menu-bar icons</h2>
+<ul>
+<li><strong>macOS Dock</strong>: the app shows its icon, which can be pinned (right-click &gt; Options &gt; <strong>Keep in Dock</strong>). Clicking it shows the keyboard without taking key focus. Its right-click menu has one <strong>Show Keyboard / Hide Keyboard</strong> item; macOS adds Quit.</li>
+<li><strong>Menu-bar icon</strong> (macOS) or <strong>tray icon</strong> (Windows, Linux): <strong>Show Keyboard / Hide Keyboard</strong>, <strong>Active / Typing mode</strong>, and <strong>Quit</strong>.</li>
+<li><strong>Windows and Linux taskbar</strong>: the app has a taskbar entry that can be pinned.</li>
+</ul>
+<p>Hiding only hides the window; the app keeps running and can be brought back from these icons.</p>
+<h2 id="mac-window-dots">Mac window dots</h2>
+<p>On the Mac layout, three dots sit at the upper left, in the usual macOS colours. The red dot replaces the ✕ button.</p>
+<ul>
+<li><strong>Red</strong> hides the keyboard. The app keeps running.</li>
+<li><strong>Yellow</strong> tries to minimize to the Dock; the non-focusable panel cannot minimize, so it hides the keyboard instead.</li>
+<li><strong>Green</strong> zooms: the keyboard spans the <strong>full width</strong> of the current display's work area and is docked at the <strong>bottom</strong>, with a height of <strong>one third</strong> of the work area. The keys stretch horizontally to fill the width. A second click restores the previous size and position. The <strong>Zoom</strong> item in the gear menu does the same. It does not use macOS full screen.</li>
+</ul>
+<figure><img alt="Zoomed to the full width and bottom third of a 3440-wide display" src="guide-zoom.png"></figure>
+<h2 id="gear-menu">Gear menu</h2>
+<p>The <strong>gear</strong> button in the top bar opens the full menu on every OS:</p>
+<ul>
+<li><strong>Show / Hide Keyboard</strong></li>
+<li><strong>Active Mode</strong> (switch between Active and Typing mode)</li>
+<li><strong>Layout</strong>: Letters (ABC) or Symbols (#+=)</li>
+<li><strong>Panels</strong>: Cursor Keys and Numeric Keypad, Window Switcher Sidebar, Clipboard History</li>
+<li><strong>Calculator</strong>: off, Standard, Scientific, Programmer, and Paper Tape</li>
+<li><strong>Zoom (full width, bottom third)</strong>, <strong>Bigger</strong>, <strong>Smaller</strong>, <strong>Reset Size</strong></li>
+<li><strong>On-Screen Keyboard Help</strong>, <strong>About On-Screen Keyboard</strong>, <strong>Quit</strong></li>
+</ul>
+<p>The macOS menu bar (shown in Active mode) has only the standard menus: the app menu (<strong>About On-Screen Keyboard</strong>, Hide, Hide Others, Show All, Quit), <strong>Edit</strong> (Undo, Redo, Cut, Copy, Paste, Select All) and <strong>Help</strong> (Help and the GitHub link).</p>
+<figure><img alt="The gear menu" src="guide-gear-menu.png"></figure>
+<h2 id="typing-mode-and-active-mode">Typing mode and Active mode</h2>
+<ul>
+<li><strong>Typing mode</strong> (default at launch): the keyboard never takes focus, so its keys type into the app you were using.</li>
+<li><strong>Active mode</strong>: the keyboard becomes focusable and comes to the front. On macOS its menu bar appears, and you can type into the keyboard's own fields, such as the calculator or the password generator.</li>
+</ul>
+<p>Switch with the <strong>Typing / Active</strong> button in the top bar, the gear menu, or the menu-bar/tray icon menu. Active mode shows an orange outline and an orange <strong>Active</strong> button. Switching back to Typing mode returns focus to the app that was in front.</p>
+<figure><img alt="Active mode" src="guide-active.png"></figure>
+<h2 id="about-and-help">About and Help</h2>
+<p>The <strong>i</strong> button in the top bar, <strong>About On-Screen Keyboard</strong> in the gear menu, and the macOS app menu open the About window: app icon, name, version, release date, © 2026 John Phelps, the MIT License, the GitHub link and credits. Its <strong>Help</strong> button opens this guide inside the app, with screenshots, and works offline.</p>
+<figure><img alt="About window" src="guide-about.png"></figure>
+<figure><img alt="Help window" src="guide-help.png"></figure>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<ul>
+<li><strong>Permissions stop working after an update</strong>: older builds were ad-hoc signed, so each build looked like a new app. Since 1.1.2 builds are signed with the stable <strong>OSK Local Signing</strong> certificate (see below). If a permission looks on but does not work, remove the app from the list with <strong>−</strong>, add it again with <strong>+</strong>, and restart the app.</li>
+<li><strong>Keys do nothing on macOS</strong>: allow Accessibility.</li>
+<li><strong>Window thumbnails are empty</strong>: allow Screen &amp; System Audio Recording, then restart.</li>
+<li><strong>Physical keys are not animated</strong>: allow Input Monitoring.</li>
+<li><strong>Linux Wayland</strong>: key injection only reaches XWayland apps; use an X11 session for full coverage.</li>
+<li><strong>Windows apps running as Administrator</strong> ignore input from a normal-privilege keyboard; run the keyboard elevated.</li>
+</ul>
+<h2 id="building-from-source">Building from source</h2>
+<p>Requires Node.js 18+.</p>
+<pre><code>cd onscreen-keyboard
+npm install
+npm test
+npm start
+npm run dist        # package for the current OS (macOS: dist/On-Screen-Keyboard-&lt;version&gt;-arm64.dmg)</code></pre>
+<p><code>npm run dist</code> writes the build date to <code>src/buildInfo.json</code>, which the About window shows as the release date. The macOS build compiles <code>native/capshelper</code> with the Xcode Command Line Tools.</p>
+<h2 id="stable-local-signing-on-macos-keeps-permissions-across-updates">Stable local signing on macOS (keeps permissions across updates)</h2>
+<p>The app has no Apple Developer ID. Earlier DMGs were <strong>ad-hoc signed</strong>, and an ad-hoc signature's designated requirement is the code hash, which changes on every build. macOS ties Accessibility, Screen &amp; System Audio Recording and Input Monitoring to that requirement, so each update looked like a new app and the permissions stopped matching (even though Settings still showed the old entry as on).</p>
+<p>Since 1.1.2 the macOS build is signed with a self-signed code-signing certificate called <strong>OSK Local Signing</strong> in the login keychain. Its designated requirement is</p>
+<p>identifier "com.razrman.onscreenkeyboard" and certificate root = H"&lt;SHA-1 of the certificate&gt;"</p>
+<p>which stays the same for every build signed with that certificate, so permissions granted to 1.1.2 carry over to later versions. After installing 1.1.2 the permissions have to be granted one last time. The certificate does not need to be trusted, and Gatekeeper still asks for right-click &gt; <strong>Open</strong> on first launch, as before.</p>
+<p>How it works: <code>scripts/adhoc-sign.js</code> (the electron-builder <code>afterPack</code> hook) looks for the "OSK Local Signing" identity with <code>security find-identity -p codesigning</code> and signs every Mach-O file, every nested bundle (Electron helpers, frameworks, <code>native/capshelper</code>) and then the app itself with it, inside-out. If the identity is missing it falls back to ad-hoc signing. <code>build.mac.identity</code> is <code>null</code> so electron-builder does not re-sign afterwards. Set <code>OSK_SIGN_IDENTITY=adhoc</code> to force ad-hoc signing, or <code>OSK_SIGN_IDENTITY=&lt;SHA-1&gt;</code> to pick another identity. Windows and Linux builds are not affected.</p>
+<p>Check a build:</p>
+<pre><code>codesign -dv --verbose=2 &quot;/Applications/On-Screen Keyboard.app&quot;   # Authority=OSK Local Signing
+codesign -d -r- &quot;/Applications/On-Screen Keyboard.app&quot;            # certificate root = H&quot;...&quot;
+codesign --verify --deep --strict &quot;/Applications/On-Screen Keyboard.app&quot;</code></pre>
+<h3 id="recreating-the-certificate">Recreating the certificate</h3>
+<p>Only needed if the login keychain loses it (for example on a new Mac). A newly created certificate has a new SHA-1, so the designated requirement changes and the permissions must be granted once more. To keep the same identity, export it from Keychain Access (login &gt; My Certificates, including the private key) to a password-protected <code>.p12</code> kept somewhere safe, never in this repo.</p>
+<pre><code>umask 077; T=$(mktemp -d); cd &quot;$T&quot;
+cat &gt; cnf &lt;&lt;&#x27;EOF&#x27;
+[req]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[dn]
+CN = OSK Local Signing
+O = razrman
+[ext]
+basicConstraints = critical, CA:false
+keyUsage = critical, digitalSignature
+extendedKeyUsage = critical, codeSigning
+subjectKeyIdentifier = hash
+EOF
+openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -nodes -keyout key.pem -out cert.pem -config cnf
+# random throwaway password, only held in this shell
+P=$(openssl rand -hex 24)
+# macOS cannot import AES-encrypted .p12 files made by LibreSSL, so use the legacy 3DES/SHA-1 encoding
+openssl pkcs12 -export -inkey key.pem -in cert.pem -out id.p12 -passout pass:&quot;$P&quot; \
+  -name &quot;OSK Local Signing&quot; -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+security import id.p12 -k ~/Library/Keychains/login.keychain-db -P &quot;$P&quot; -T /usr/bin/codesign -T /usr/bin/security
+unset P; cd ~; rm -rf &quot;$T&quot;
+security find-identity -p codesigning    # lists &quot;OSK Local Signing&quot; (shown as CSSMERR_TP_NOT_TRUSTED, which is fine)</code></pre>
+<h2 id="license-and-credits">License and credits</h2>
+<p>MIT License, copyright (c) 2026 John Phelps. See <a href="#">LICENSE</a>.</p>
+<p>Credits:</p>
+<ul>
+<li>Tux, the Linux penguin shown on the Linux Super keys: created by Larry Ewing (lewing@isc.tamu.edu) with The GIMP. Source: <a href="https://commons.wikimedia.org/wiki/File:Tux.svg">Tux.svg on Wikimedia Commons</a>, file <code>renderer/assets/tux.svg</code>.</li>
+</ul>
+<h2 id="run">Run</h2>
+<p>Requires Node.js 18+.</p>
+<pre><code>cd onscreen-keyboard
+npm install
+npm start</code></pre>
+<p>Other scripts:</p>
+<table>
+<tr><th>Script</th><th>What it does</th></tr>
+<tr><td><code>npm test</code></td><td>Unit tests (platform/modifier mapping, clipboard history, layouts)</td></tr>
+<tr><td><code>npm run screenshots</code></td><td>Launches the app and saves PNGs of each layout, the history dropdown the expanded cursor/numpad panel, the password generator and each calculator tab to <code>./screenshots</code></td></tr>
+<tr><td><code>npm run switcher-test [App]</code></td><td>Lists the real desktop windows through the switcher (app names only), raises one window of the given app and, on macOS, checks that app became frontmost</td></tr>
+<tr><td><code>npm run inject-test</code></td><td>macOS only: types into TextEdit through the injector and reads it back (needs Accessibility)</td></tr>
+<tr><td><code>npm run dist</code></td><td>Package for the current OS with electron-builder (output in <code>dist/</code>)</td></tr>
+<tr><td><code>npm run dist:mac</code> / <code>dist:win</code> / <code>dist:linux</code></td><td>Package for one target (build on that OS)</td></tr>
+</table>
+<h3 id="per-os-notes">Per-OS notes</h3>
+<ul>
+<li><strong>macOS</strong>: <code>npm start</code>, or <code>npm run dist:mac</code> for a <code>.dmg</code>. The window is a non-activating panel.</li>
+<li><strong>Windows</strong>: <code>npm start</code>, or <code>npm run dist:win</code> for an NSIS installer and a portable <code>.exe</code>. The window uses the <code>toolbar</code> type with <code>focusable: false</code> (WS_EX_NOACTIVATE). Apps running as Administrator ignore input from a normal-privilege process; run the keyboard elevated to type into them.</li>
+<li><strong>Linux</strong>: <code>npm start</code>, or <code>npm run dist:linux</code> for an AppImage and a <code>.deb</code>. nut.js needs the X11 development libraries to build/run (on Debian/Ubuntu: <code>sudo apt install libxtst-dev libpng-dev libx11-dev libxkbcommon-dev</code>).</li>
+</ul>
+<h2 id="permissions-and-caveats">Permissions and caveats</h2>
+<ul>
+<li><strong>macOS Accessibility (required)</strong>: open <strong>System Settings &gt; Privacy &amp; Security &gt; Accessibility</strong>, add and enable the app that launches the keyboard (Electron / OnScreenKeyboard, or your terminal if you start it with <code>npm start</code>), then restart the keyboard. Until then macOS silently drops the injected keys and the app shows a red banner (click it to dismiss). The app asks macOS to show its standard permission prompt on start.</li>
+<li><strong>macOS Screen Recording (needed for the window switcher thumbnails)</strong>: open <strong>System Settings &gt; Privacy &amp; Security &gt; Screen &amp; System Audio Recording</strong>, enable the app that launches the keyboard (Electron / OnScreenKeyboard, or your terminal if you use <code>npm start</code>) and restart the keyboard. Until then the sidebar shows a banner (with an <strong>Open System Settings</strong> button) and the list stays empty or blank; typing and everything else still works. The keyboard only asks macOS for the permission through the normal capture API and never tries to get around it. Raising a specific window also uses the Accessibility permission above.</li>
+<li><strong>macOS Input Monitoring (needed to animate physical keys)</strong>: listening to the physical keyboard needs <strong>System Settings &gt; Privacy &amp; Security &gt; Input Monitoring</strong> for the app that runs the keyboard (On-Screen Keyboard when installed from the DMG; Electron or your terminal with <code>npm start</code>). If it is not allowed, a banner with an <strong>Open System Settings</strong> button appears; typing with the mouse still works. The app never tries to get around the permission. On Linux this uses X11; on Wayland global key listening is not available.</li>
+<li><strong>macOS function keys</strong>: F1-F12 may act as brightness, volume and media keys unless <strong>System Settings &gt; Keyboard &gt; Keyboard Shortcuts &gt; Function Keys &gt; "Use F1, F2, etc. keys as standard function keys"</strong> is on (or hold fn).</li>
+<li><strong>Linux X11 vs Wayland</strong>: key injection uses X11 (XTest). On a native <strong>Wayland</strong> session it only reaches XWayland apps, not native Wayland windows. Use an X11/Xorg session, or run Wayland apps through XWayland, for full coverage. Always-on-top and no-focus behaviour also depend on the window manager (GNOME on Wayland may ignore both).</li>
+<li><strong>Windows</strong>: the window switcher cannot raise windows of programs running as Administrator unless the keyboard is elevated too. The screenshots in docs/17-18 use synthetic demo windows (<code>OSK_DEMO_WINDOWS=1</code>), never a real desktop.</li>
+<li>Symbols outside the basic keys (€, ©, …) are typed as Unicode text, which works on macOS and Windows; some Linux apps/layouts may not accept every character.</li>
+<li>The clipboard history sees everything you copy, including passwords from a password manager. Use <strong>Clear history</strong> as needed; nothing is persisted.</li>
+</ul>
+<h2 id="layout-of-the-code">Layout of the code</h2>
+<ul>
+<li><code>src/windowList.js</code> window-switcher filtering / ordering / per-OS activation commands · <code>src/windowSwitcher.js</code> capture + activation (main process) · <code>src/macWindows.jxa</code> macOS window-owner helper · <code>src/demoWindows.js</code> synthetic windows for screenshots · <code>renderer/windows.js</code> sidebar UI</li>
+<li><code>main.js</code> window, IPC, clipboard watcher · <code>preload.js</code> bridge · <code>renderer/</code> UI</li>
+<li><code>src/calculator.js</code> calculator logic · <code>src/password.js</code> password generator · <code>renderer/calc.js</code> calculator UI · <code>src/tape.js</code> paper tape formatting</li>
+<li><code>src/keyCodes.js</code> physical keycode -&gt; on-screen key id · <code>src/physKeys.js</code> global key hook + injected-key filter · <code>renderer/phys.js</code> key animation</li>
+<li><code>src/platform.js</code> OS/modifier mapping · <code>src/clipboardHistory.js</code> history + watcher · <code>src/layouts.js</code> key layouts · <code>src/injector.js</code> nut.js wrapper</li>
+<li><code>src/trafficLights.js</code> Mac window dots: layout check and zoom bounds · <code>src/presence.js</code> Dock / taskbar / tray menu definitions and tray icon choice · <code>renderer/assets/trayTemplate*.png</code> macOS menu-bar template icon · <code>renderer/assets/tray*.png</code> Windows/Linux tray icon</li>
+</ul>
+</main></body></html>

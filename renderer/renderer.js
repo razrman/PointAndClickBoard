@@ -39,6 +39,8 @@
         if (key.t === 'char') {
           b.textContent = shiftActive(key) ? key.s : key.k;
           b.dataset.char = key.k;
+          b.dataset.shifted = key.s;
+          if (key.alpha) b.dataset.alpha = '1';
           b.addEventListener('click', function () {
             sendChar(key);
             if (state.shift) { state.shift = false; render(); }
@@ -135,6 +137,24 @@
     else guard(window.osk.tap(name, held, state.shift));
   }
 
+  // Update letter case / Caps highlight in place, without rebuilding the keys. Rebuilding between
+  // pointerdown and pointerup would destroy the pressed button and lose its click (Caps Lock bug).
+  function refreshCase() {
+    var btns = keysEl.querySelectorAll('[data-char]');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var key = { k: b.dataset.char, s: b.dataset.shifted, alpha: b.dataset.alpha === '1' };
+      b.textContent = shiftActive(key) ? key.s : key.k;
+    }
+    var caps = keysEl.querySelectorAll('[data-caps]');
+    for (var j = 0; j < caps.length; j++) caps[j].classList.toggle('on', !!state.caps);
+    var sh = keysEl.querySelectorAll('[data-shift]');
+    for (var k = 0; k < sh.length; k++) sh[k].classList.toggle('on', !!state.shift);
+  }
+
+  window.OSK_REFRESH_CASE = refreshCase;
+  window.OSK_KB = { state: state, cursorOpen: function () { return cursorOpen; }, render: function () { render(); } };
+
   // Tap a special key; hold to auto-repeat for backspace / arrows / delete.
   function bindTap(b, name) {
     var delayT = null, repT = null, fired = false, heldAtStart = null;
@@ -229,6 +249,7 @@
       document.getElementById('leds').title = 'Caps Lock';
     }
     setupTrafficLights(kbStyle);
+    if (window.OSK_PLACE_GEAR) window.OSK_PLACE_GEAR(kbStyle);
     buildPanel();
     render();
     document.getElementById('platform-tag').textContent = info.platform.name + ' \u2022 ' + info.platform.modifier;
@@ -351,6 +372,11 @@
   function applyScale(info) {
     if (!info || !info.scale) return;
     document.documentElement.style.zoom = String(info.scale);
+    // Zoom (green dot): lay the content out wider than the base width so that, after the vertical CSS zoom,
+    // it fills the full display width; the keys stretch horizontally.
+    var stretched = !!(info.zoomed && info.layoutWidth);
+    document.body.classList.toggle('zoomed', stretched);
+    document.body.style.width = stretched ? Math.floor(info.layoutWidth) + 'px' : '';
     document.getElementById('scale-reset').textContent = Math.round(info.scale * 100) + '%';
     document.getElementById('scale-down').disabled = info.scale <= info.min + 1e-6;
     document.getElementById('scale-up').disabled = info.scale >= info.max - 1e-6;
@@ -387,7 +413,7 @@
       if (el) el.classList.toggle('on', !!st[k]);
     });
     // Letter case follows the real Caps Lock state (the key press is sent to the OS, which toggles it).
-    if (state.caps !== !!st.caps) { state.caps = !!st.caps; render(); }
+    if (state.caps !== !!st.caps) { state.caps = !!st.caps; window.OSK_REFRESH_CASE(); }
   }
   window.osk.onLocks(applyLocks);
   window.osk.locksGet().then(applyLocks);
@@ -404,7 +430,7 @@
     var zoom = box.querySelector('.tl-zoom');
     function setZoom(z) {
       zoom.classList.toggle('zoomed', !!z);
-      zoom.title = z ? 'Zoom: restore the previous size' : 'Zoom: full width of the screen';
+      zoom.title = z ? 'Zoom: restore the previous size' : 'Zoom: full width, bottom third of the screen';
     }
     Array.prototype.forEach.call(box.querySelectorAll('.tl'), function (b) {
       b.addEventListener('click', function () {
@@ -414,3 +440,75 @@
     window.osk.onZoom(setZoom);
     window.osk.zoomState().then(function (s) { setZoom(!!(s && s.zoomed)); });
   }
+
+// ---------- gear menu, Active/Typing mode, About ----------
+(function () {
+  var gear = document.getElementById('gear-btn');
+  var modeBtn = document.getElementById('mode-btn');
+  var aboutBtn = document.getElementById('about-btn');
+
+  function applyMode(m) {
+    var active = !!(m && m.active);
+    document.body.classList.toggle('active-mode', active);
+    modeBtn.textContent = active ? 'Active' : 'Typing';
+    modeBtn.setAttribute('aria-pressed', String(active));
+    modeBtn.title = active
+      ? 'Active mode: the keyboard can take focus and has its menu bar. Click for Typing mode.'
+      : 'Typing mode: keys go to the app you were using. Click for Active mode.';
+    var badge = document.getElementById('mode-badge');
+    if (badge) badge.hidden = !active;
+  }
+
+  gear.addEventListener('click', function () {
+    var r = gear.getBoundingClientRect();
+    // getBoundingClientRect is in CSS px; the native menu wants window px, scaled by the CSS zoom.
+    var z = parseFloat(document.documentElement.style.zoom) || 1;
+    window.osk.gearMenu({ x: (r.left) * z, y: (r.bottom + 2) * z });
+  });
+  modeBtn.addEventListener('click', function () { window.osk.modeToggle().then(applyMode); });
+  aboutBtn.addEventListener('click', function () { window.osk.aboutOpen(); });
+  window.osk.onMode(applyMode);
+  window.osk.modeGet().then(applyMode);
+
+  window.osk.onMenuCommand(function (c) {
+    if (!c) return;
+    if (c.cmd === 'layout') {
+      var st = window.OSK_KB.state;
+      st.layout = c.arg === 'symbols' ? 'symbols' : 'qwerty';
+      st.shift = false;
+      window.OSK_KB.render();
+    } else if (c.cmd === 'cursor') {
+      if (!document.getElementById('calc').hidden) window.OSK_UI.setCalc(false);
+      document.getElementById('cursor-toggle').click();
+    } else if (c.cmd === 'calc') {
+      if (!c.arg) { window.OSK_UI.setCalc(false); return; }
+      window.OSK_UI.setCalc(true);
+      if (window.OSK_CALC_UI.setTab) window.OSK_CALC_UI.setTab(c.arg);
+    } else if (c.cmd === 'tape') {
+      document.getElementById('tape-toggle').click();
+    }
+  });
+
+  window.OSK_MENU_STATE = function () {
+    var calcShown = !document.getElementById('calc').hidden;
+    var tab = null;
+    if (calcShown) {
+      var on = document.querySelector('#calc-tabs .calc-tab.on, #calc-tabs .calc-tab.active');
+      tab = on ? on.dataset.tab : 'standard';
+    }
+    return {
+      layout: window.OSK_KB.state.layout,
+      cursor: window.OSK_KB.cursorOpen(),
+      calc: tab,
+      tape: document.getElementById('tape-toggle').getAttribute('aria-pressed') !== 'false',
+    };
+  };
+
+  // Windows/Linux: the gear sits next to the close button at the upper right.
+  window.OSK_PLACE_GEAR = function (style) {
+    if (style !== 'mac') {
+      var close = document.getElementById('close-btn');
+      close.parentNode.insertBefore(gear, close);
+    }
+  };
+})();

@@ -41,5 +41,12 @@ contextBridge.exposeInMainWorld('osk', {
   trafficLight: (which) => ipcRenderer.invoke('tl:action', which),
   zoomState: () => ipcRenderer.invoke('tl:zoomState'),
   onZoom: (cb) => ipcRenderer.on('tl:zoom', (_e, z) => cb(z)),
+  gearMenu: (pos) => ipcRenderer.invoke('menu:gear', pos),
+  modeGet: () => ipcRenderer.invoke('mode:get'),
+  modeToggle: () => ipcRenderer.invoke('mode:toggle'),
+  onMode: (cb) => ipcRenderer.on('mode:update', (_e, m) => cb(m)),
+  onMenuCommand: (cb) => ipcRenderer.on('menu:command', (_e, c) => cb(c)),
+  aboutOpen: () => ipcRenderer.invoke('about:open'),
+  helpOpen: () => ipcRenderer.invoke('help:open'),
 });
 

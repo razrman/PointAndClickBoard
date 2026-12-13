@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: file:">
+  <title>About On-Screen Keyboard</title>
+  <style>
+    body { margin: 0; background: #1b1c21; color: #e8e8ee; font: 13px -apple-system, "Segoe UI", Ubuntu, sans-serif; text-align: center; }
+    main { padding: 22px 26px 18px; }
+    img.icon { width: 96px; height: 96px; }
+    h1 { font-size: 20px; margin: 8px 0 2px; }
+    .ver { color: #c9ccda; }
+    .date { color: #9aa0b4; font-size: 12px; }
+    .copy { margin-top: 10px; }
+    .lic { color: #9aa0b4; font-size: 12px; margin-top: 2px; }
+    a { color: #6ea8ff; text-decoration: none; cursor: pointer; }
+    .credits { text-align: left; margin: 14px auto 0; max-width: 360px; background: #202127; border: 1px solid #3a3c46; border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+    .credits h2 { font-size: 12px; margin: 0 0 4px; color: #9aa0b4; font-weight: 600; }
+    .credits div { margin: 2px 0; }
+    .credits span { color: #9aa0b4; }
+    button { margin-top: 16px; background: #2f6fed; color: white; border: 0; border-radius: 7px; padding: 7px 22px; font-size: 13px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="icon" id="icon" alt="On-Screen Keyboard icon">
+    <h1 id="name">On-Screen Keyboard</h1>
+    <div class="ver">Version <span id="version"></span></div>
+    <div class="date">Released <span id="date"></span></div>
+    <div class="copy" id="copyright"></div>
+    <div class="lic" id="license"></div>
+    <div style="margin-top:6px"><a id="github"></a></div>
+    <div class="credits"><h2>Credits</h2><div id="credits"></div></div>
+    <button id="help">Help</button>
+  </main>
+  <script>
+    const { ipcRenderer } = require('electron');
+    ipcRenderer.invoke('about:get').then((d) => {
+      document.getElementById('icon').src = d.icon;
+      document.getElementById('name').textContent = d.name;
+      document.getElementById('version').textContent = d.version;
+      document.getElementById('date').textContent = d.releaseDate;
+      document.getElementById('copyright').textContent = d.copyright;
+      document.getElementById('license').textContent = d.license;
+      const g = document.getElementById('github');
+      g.textContent = d.github;
+      g.addEventListener('click', () => ipcRenderer.invoke('about:github'));
+      const c = document.getElementById('credits');
+      d.credits.forEach((x) => { const el = document.createElement('div'); el.textContent = x.name + ' '; const s = document.createElement('span'); s.textContent = '- ' + x.by; el.appendChild(s); c.appendChild(el); });
+    });
+    document.getElementById('help').addEventListener('click', () => ipcRenderer.invoke('help:open'));
+  </script>
+</body>
+</html>

@@ -65,6 +65,44 @@ function inputMonitoringStatus() {
   });
 }
 
+// macOS on-screen Caps Lock. The IOKit helper takes ~0.7 s per toggle, so:
+//  - the LED and letter case flip immediately (optimistic), then follow the helper's result;
+//  - clicks are queued and run one after another, so two quick clicks really toggle twice
+//    (run concurrently, both helpers read the same starting state and set the same result);
+//  - while a toggle is pending or running, OS polls do not overwrite the shown state.
+let macCapsQueue = Promise.resolve();
+let macCapsPending = 0;
+let macCapsShown = null; // intended state while toggles are outstanding
+function queueMacCapsToggle() {
+  macCapsPending++;
+  lockMonitor.holdCaps(true);
+  const base = macCapsShown !== null ? macCapsShown : !!lockMonitor.state().caps;
+  macCapsShown = !base;
+  lockMonitor.setCaps(macCapsShown);
+  pushLocks();
+  const run = macCapsQueue.then(async () => {
+    // Synthetic Caps Lock events do not change the macOS Caps Lock state, so toggle it through IOKit.
+    const res = await macCaps.runHelper('toggle');
+    macCapsPending--;
+    if (res === null) {
+      lockMonitor.setCapsFallback(true);
+      if (macCapsPending === 0) { macCapsShown = null; lockMonitor.holdCaps(false); }
+      pushLocks();
+      return;
+    }
+    if (macCapsPending === 0) {
+      macCapsShown = null;
+      lockMonitor.holdCaps(false);
+      lockMonitor.setCaps(res); // LED and letter case follow the real state
+      pushLocks();
+      // Re-check shortly after, in case the OS reports the change a little late.
+      setTimeout(() => { if (macCapsPending === 0) lockMonitor.refresh().then(pushLocks, () => {}); }, 250);
+    }
+  });
+  macCapsQueue = run.catch(() => { macCapsPending = Math.max(0, macCapsPending - 0); });
+  return run;
+}
+
 const lockMonitor = new LockMonitor({ platform: process.platform, macScript: fs.readFileSync(path.join(__dirname, 'src', 'macLocks.jxa'), 'utf8') });
 const DEMO_WINDOWS = process.env.OSK_DEMO_WINDOWS === '1';
 const switcher = createSwitcher({
@@ -83,8 +121,11 @@ function pushHistory() {
   if (win && !win.isDestroyed()) win.webContents.send('history:update', history.list(70));
 }
 
+function scaleInfo() {
+  return { scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE, zoomed: zoomed, layoutWidth: zoomed ? zoomLayoutWidth : null };
+}
 function sendScale() {
-  if (win && !win.isDestroyed()) win.webContents.send('scale:update', { scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE });
+  if (win && !win.isDestroyed()) win.webContents.send('scale:update', scaleInfo());
 }
 
 function scheduleSave() {
@@ -170,6 +211,7 @@ function showKeyboard() {
   win.showInactive();
   win.moveTop();
   updateTrayMenu();
+  updateDockMenu();
 }
 
 // On this macOS version a hidden non-focusable panel can stay drawn on screen, so hiding also makes the
@@ -180,6 +222,7 @@ function hideKeyboard() {
     if (process.platform === 'darwin') { win.setOpacity(0); win.setIgnoreMouseEvents(true); }
   }
   updateTrayMenu();
+  updateDockMenu();
 }
 
 function quitApp() {
@@ -190,6 +233,7 @@ function quitApp() {
 // ---------- Mac window dots ----------
 let zoomed = false;
 let preZoom = null; // { bounds, scale } before the green dot zoomed
+let zoomLayoutWidth = null; // CSS px width the content is laid out at while zoomed
 
 function sendZoom() {
   if (win && !win.isDestroyed()) win.webContents.send('tl:zoom', zoomed);
@@ -200,6 +244,7 @@ function applyZoom() {
   const wa = screen.getDisplayMatching(b).workArea;
   const z = TL.zoomBounds(b, mode(), S.baseSize, wa);
   scale = z.scale;
+  zoomLayoutWidth = z.layoutWidth;
   updateAspect();
   setProgrammaticBounds(z.bounds);
   sendScale();
@@ -246,12 +291,12 @@ function trafficLight(which) {
 }
 
 function presenceActions() {
-  return { show: showKeyboard, hide: hideKeyboard, quit: quitApp };
+  return { show: showKeyboard, hide: hideKeyboard, quit: quitApp, toggleMode: toggleMode };
 }
 
 function updateTrayMenu() {
   if (!tray || tray.isDestroyed()) return;
-  tray.setContextMenu(Menu.buildFromTemplate(presence.trayMenuTemplate(presenceActions(), keyboardVisible())));
+  tray.setContextMenu(Menu.buildFromTemplate(presence.trayMenuTemplate(presenceActions(), keyboardVisible(), activeMode)));
 }
 
 function createTray() {
@@ -280,6 +325,7 @@ function setupDock() {
 function updateAspect() {
   // Keep resizes proportional to the current mode's layout.
   if (!win || process.platform === 'linux') return;
+  if (zoomed) { try { win.setAspectRatio(0); } catch (e) { /* not supported */ } return; } // zoom is not proportional
   const b = S.baseSize(mode());
   try { win.setAspectRatio(b.width / b.height); } catch (e) { /* not supported */ }
 }
@@ -350,7 +396,7 @@ function registerIpc() {
     phys: physOn, tape: tapeOpen,
     windows: { open: windowsOpen, platform: process.platform, demo: DEMO_WINDOWS, wayland: process.platform === 'linux' && String(process.env.XDG_SESSION_TYPE).toLowerCase() === 'wayland' },
   }));
-  ipcMain.handle('scale:get', () => ({ scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE }));
+  ipcMain.handle('scale:get', () => scaleInfo());
   ipcMain.handle('scale:step', (_e, dir) => setScale(S.stepScale(scale, dir > 0 ? 1 : -1)));
   ipcMain.handle('scale:reset', () => setScale(S.DEFAULT_SCALE));
   ipcMain.handle('scale:set', (_e, s) => setScale(s));
@@ -430,15 +476,7 @@ function registerIpc() {
     name = String(name);
     const lockOf = { NumLock: 'num', CapsLock: 'caps', ScrollLock: 'scroll' }[name];
     if (process.platform === 'darwin' && name === 'CapsLock') {
-      // Synthetic Caps Lock events do not change the macOS Caps Lock state, so toggle it through IOKit.
-      const res = await macCaps.runHelper('toggle');
-      if (res === null) {
-        lockMonitor.setCapsFallback(true);
-        lockMonitor.toggle('caps');
-      } else {
-        await lockMonitor.refresh(); // LED and letter case follow the real state
-      }
-      pushLocks();
+      await queueMacCapsToggle();
       return;
     }
     if (lockOf) {
@@ -485,6 +523,13 @@ function registerIpc() {
   ipcMain.handle('app:quit', () => quitApp());
   ipcMain.handle('tl:action', (_e, which) => trafficLight(String(which)));
   ipcMain.handle('tl:zoomState', () => ({ zoomed: zoomed }));
+  ipcMain.handle('menu:gear', (_e, pos) => popupGearMenu(pos));
+  ipcMain.handle('mode:get', () => ({ active: activeMode }));
+  ipcMain.handle('mode:toggle', () => ({ active: toggleMode() }));
+  ipcMain.handle('about:open', () => openAbout());
+  ipcMain.handle('help:open', () => openHelp());
+  ipcMain.handle('about:get', () => Object.assign(ABOUT.aboutInfo(), { icon: require('url').pathToFileURL(iconPath()).href }));
+  ipcMain.handle('about:github', () => shell.openExternal(ABOUT.GITHUB_URL));
 }
 
 async function runScreenshots(dir) {
@@ -634,6 +679,118 @@ async function runScreenshots(dir) {
   app.quit();
 }
 
+
+// ---------- About, Help, menus, Active/Typing mode ----------
+const ABOUT = require('./src/about');
+let aboutWin = null;
+let helpWin = null;
+let activeMode = false; // false = Typing mode (default): keyboard never takes focus
+
+function iconPath() { return path.join(__dirname, 'renderer', 'assets', 'icon.png'); }
+
+function openAbout() {
+  if (aboutWin && !aboutWin.isDestroyed()) { aboutWin.show(); aboutWin.focus(); return; }
+  aboutWin = new BrowserWindow({
+    width: 420, height: 600, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    title: 'About On-Screen Keyboard', alwaysOnTop: true, backgroundColor: '#1b1c21',
+    webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
+  });
+  aboutWin.setAlwaysOnTop(true, 'screen-saver');
+  aboutWin.setMenuBarVisibility(false);
+  aboutWin.loadFile(path.join(__dirname, 'renderer', 'about.html'));
+  aboutWin.on('closed', () => { aboutWin = null; });
+}
+
+function openHelp() {
+  if (helpWin && !helpWin.isDestroyed()) { helpWin.show(); helpWin.focus(); return; }
+  helpWin = new BrowserWindow({
+    width: 980, height: 760, title: 'On-Screen Keyboard Help', backgroundColor: '#ffffff',
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+  });
+  helpWin.setAlwaysOnTop(true, 'screen-saver');
+  helpWin.setMenuBarVisibility(false);
+  helpWin.loadFile(path.join(__dirname, 'renderer', 'help', 'index.html'));
+  helpWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  helpWin.webContents.on('will-navigate', (e, url) => { if (/^https?:/.test(url)) { e.preventDefault(); shell.openExternal(url); } });
+  helpWin.on('closed', () => { helpWin = null; });
+}
+
+function sendMode() {
+  if (win && !win.isDestroyed()) win.webContents.send('mode:update', { active: activeMode });
+  updateTrayMenu();
+  updateDockMenu();
+}
+
+function setActiveMode(on) {
+  on = !!on;
+  if (!win || win.isDestroyed() || on === activeMode) return activeMode;
+  activeMode = on;
+  try { win.setFocusable(on); } catch (e) { /* ignore */ }
+  if (on) {
+    if (process.platform === 'darwin') { try { app.focus({ steal: true }); } catch (e) { /* ignore */ } }
+    win.show();
+    win.focus();
+  } else {
+    // Back to Typing mode: give focus back to the app that was in front, where possible.
+    if (process.platform === 'darwin') { try { app.hide(); } catch (e) { /* ignore */ } }
+    win.showInactive();
+    win.moveTop();
+    if (process.platform === 'darwin') { win.setOpacity(1); win.setIgnoreMouseEvents(false); }
+  }
+  sendMode();
+  return activeMode;
+}
+
+function toggleMode() { return setActiveMode(!activeMode); }
+
+function menuState() {
+  return win && !win.isDestroyed()
+    ? win.webContents.executeJavaScript('window.OSK_MENU_STATE ? window.OSK_MENU_STATE() : ({})').catch(() => ({}))
+    : Promise.resolve({});
+}
+
+function menuCommand(cmd, arg) {
+  if (win && !win.isDestroyed()) win.webContents.send('menu:command', { cmd: cmd, arg: arg });
+}
+
+function gearActions() {
+  return {
+    show: showKeyboard, hide: hideKeyboard, quit: quitApp, toggleMode: toggleMode,
+    layout: (l) => menuCommand('layout', l),
+    toggleCursor: () => menuCommand('cursor'),
+    toggleWindows: () => setWindowsOpen(!windowsOpen),
+    toggleHistory: () => setHistoryOpen(!historyOpen),
+    calc: (m) => menuCommand('calc', m),
+    toggleTape: () => menuCommand('tape'),
+    toggleZoom: () => toggleZoom(),
+    bigger: () => setScale(S.stepScale(scale, 1)),
+    smaller: () => setScale(S.stepScale(scale, -1)),
+    resetSize: () => setScale(S.DEFAULT_SCALE),
+    help: openHelp, about: openAbout,
+    github: () => shell.openExternal(ABOUT.GITHUB_URL),
+  };
+}
+
+async function popupGearMenu(pos) {
+  if (!win || win.isDestroyed()) return;
+  const ui = await menuState();
+  const st = Object.assign({}, ui, { visible: keyboardVisible(), active: activeMode, windows: windowsOpen, history: historyOpen, zoomed: zoomed });
+  const menu = Menu.buildFromTemplate(presence.gearMenuTemplate(gearActions(), st));
+  const opts = { window: win };
+  if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) { opts.x = Math.round(pos.x); opts.y = Math.round(pos.y); }
+  menu.popup(opts);
+}
+
+function updateDockMenu() {
+  if (process.platform !== 'darwin' || !app.dock) return;
+  app.dock.setMenu(Menu.buildFromTemplate(presence.dockMenuTemplate(presenceActions(), keyboardVisible())));
+}
+
+function setupAppMenu() {
+  if (process.platform !== 'darwin') { Menu.setApplicationMenu(null); return; }
+  Menu.setApplicationMenu(Menu.buildFromTemplate(presence.appMenuTemplate(gearActions(), 'On-Screen Keyboard')));
+}
+
 app.whenReady().then(() => {
   setupDock();
   settingsFile = path.join(app.getPath('userData'), 'window-settings.json');
@@ -652,6 +809,7 @@ app.whenReady().then(() => {
   lockMonitor.start(500, pushLocks);
   createWindow();
   createTray();
+  setupAppMenu();
   if (process.env.OSK_DEBUG) win.webContents.on('console-message', (_e, l, m, line, src) => console.log('[renderer]', m, src + ':' + line));
   if (shotDir) win.webContents.once('did-finish-load', () => runScreenshots(path.resolve(shotDir)).catch((e) => { console.error(e); app.quit(); }));
 });
