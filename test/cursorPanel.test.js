@@ -60,5 +60,5 @@ test('the expand toggle and panel exist in the page and the window resizes for t
   assert.ok(html.includes('id="cursor-panel"'));
   const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   assert.ok(main.includes("'cursor:toggle'"));
-  assert.ok(main.includes('CURSOR_W'));
+  assert.ok(main.includes('sizeForScale') && require('fs').readFileSync(require('path').join(__dirname, '../src/scale.js'), 'utf8').includes('CURSOR_W'));
 });

@@ -10,6 +10,11 @@
   <div id="titlebar">
     <span id="title">On-Screen Keyboard</span>
     <span id="platform-tag"></span>
+    <span id="scale-controls">
+      <button id="scale-down" class="tb-btn" title="Smaller (A−)">A&#8722;</button>
+      <button id="scale-reset" class="tb-btn" title="Reset size">A</button>
+      <button id="scale-up" class="tb-btn" title="Larger (A+)">A+</button>
+    </span>
     <button id="calc-toggle" class="tb-btn" title="Calculator">Calc</button>
     <button id="history-btn" class="tb-btn" title="Clipboard history">Clipboard &#9662;</button>
     <button id="close-btn" class="tb-btn" title="Quit">&#10005;</button>
@@ -97,6 +102,7 @@
     </div>
   </div>
   <div id="notice" hidden></div>
+  <div id="resize-grip" title="Drag to resize"></div>
   <script src="../src/layouts.js"></script>
   <script src="../src/calculator.js"></script>
   <script src="../src/password.js"></script>

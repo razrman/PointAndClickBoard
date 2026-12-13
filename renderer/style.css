@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .base-row { display: flex; align-items: center; gap: 8px; background: #202127; border: 1px solid #3a3c46; border-radius: 6px; padding: 3px 8px; text-align: left; }
 .base-row.on { border-color: #5b90ff; background: #23304f; }
 .base-name { width: 34px; color: #9aa0b4; font-size: 12px; font-weight: 700; }
-.base-val { flex: 1; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; overflow: hidden; white-space: nowrap; text-align: right; }
+.base-val { flex: 1; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; white-space: normal; word-break: break-all; text-align: right; line-height: 1.25; }
 .word-size { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: auto; }
 .ck.ws { font-size: 11px; padding: 4px 0; background: #2b2d36; }
 .ck.ws.on { background: #2f6fed; }
@@ -121,3 +121,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tk-row { flex-wrap: wrap; }
 #b64-textkeys { overflow: hidden; }
 .base-val { font-size: 10px; letter-spacing: -0.3px; }
+
+/* scaling and resize grip */
+#scale-controls { -webkit-app-region: no-drag; display: flex; gap: 3px; }
+#scale-controls .tb-btn { padding: 3px 7px; font-size: 12px; }
+#scale-reset { min-width: 44px; }
+#scale-controls .tb-btn:disabled { opacity: 0.4; }
+#resize-grip { position: fixed; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; z-index: 50;
+  background: linear-gradient(135deg, transparent 0 45%, #8b90a6 45% 55%, transparent 55% 65%, #8b90a6 65% 75%, transparent 75% 85%, #8b90a6 85% 95%, transparent 95%); }
+.key { font-size: 21px; }
+.key.special { font-size: 16px; }

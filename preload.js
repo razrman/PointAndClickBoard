@@ -17,6 +17,13 @@ contextBridge.exposeInMainWorld('osk', {
   readClipboard: () => ipcRenderer.invoke('clip:read'),
   savePassword: (pw) => ipcRenderer.invoke('pw:save', pw),
   calcMode: (on) => ipcRenderer.invoke('calc:mode', on),
+  scaleGet: () => ipcRenderer.invoke('scale:get'),
+  scaleStep: (dir) => ipcRenderer.invoke('scale:step', dir),
+  scaleReset: () => ipcRenderer.invoke('scale:reset'),
+  onScale: (cb) => ipcRenderer.on('scale:update', (_e, s) => cb(s)),
+  gripStart: () => ipcRenderer.send('grip:start'),
+  gripMove: (dx, dy) => ipcRenderer.send('grip:move', dx, dy),
+  gripEnd: () => ipcRenderer.send('grip:end'),
   quit: () => ipcRenderer.invoke('app:quit'),
 });
 

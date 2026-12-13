@@ -40,6 +40,13 @@ The window never takes focus, so whatever you click here is typed into the app y
   Randomness comes from crypto.getRandomValues with rejection sampling (no Math.random, no modulo bias).
   A new password is shown masked (eye button reveals it), copied to the clipboard automatically and added to
   Clipboard history marked with 🔒 and masked; its Paste button works like any other entry. Passwords are never logged.
+- **Resizable and scalable**: drag any window edge or corner, or the grip in the bottom-right corner, to resize;
+  the whole UI (keys, labels, calculator, password generator, clipboard dropdown and cursor/numpad panel) scales
+  proportionally and keeps its aspect ratio. The title bar has **A−** / **A+** buttons that step the scale by 10%
+  between 80% and 250%, and a reset button that shows the current percentage and returns to the default 125%
+  (larger key labels than the original design). Size, scale and position are saved to `window-settings.json` in the
+  app's user-data folder and restored on the next launch. Switching modes (expand panel, Calc, Programmer, clipboard
+  history) keeps the current scale.
 - Drag the title bar to move the window; ✕ quits.
 
 ## Screenshots
@@ -52,6 +59,8 @@ The window never takes focus, so whatever you click here is typed into the app y
 ![Calculator: Standard](docs/9-calc-standard.png)
 ![Calculator: Scientific](docs/10-calc-scientific.png)
 ![Calculator: Programmer and Base64](docs/11-calc-programmer.png)
+![Default scale 125%](docs/13-scale-default.png)
+![175% scale](docs/14-scale-175.png)
 
 ## Run
 

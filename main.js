@@ -5,12 +5,9 @@ const fs = require('fs');
 const { getPlatformInfo, allShortcuts } = require('./src/platform');
 const { ClipboardHistory, ClipboardWatcher } = require('./src/clipboardHistory');
 const injector = require('./src/injector');
+const S = require('./src/scale');
 
 const PLATFORM = getPlatformInfo(process.platform);
-const WIN_W = 892; // 860 keyboard + right-edge expand strip + borders
-const CURSOR_W = 436; // right-side panel: navigation cluster, arrows, numeric keypad
-const BASE_H = 372;
-const HIST_H = 250;
 
 const history = new ClipboardHistory(20);
 let win = null;
@@ -18,22 +15,59 @@ let historyOpen = false;
 let cursorOpen = false; // remembered for the session (the app's lifetime)
 let watcher = null;
 let calcMode = null; // null = keyboard, otherwise the calc tab name (programmer needs more height)
-const CALC_H = 440;
-const CALC_PROG_H = 600;
+
+const shotDir = process.env.OSK_SCREENSHOT_DIR;
+let settingsFile = null;
+let settings = S.defaultSettings();
+let scale = S.DEFAULT_SCALE;
+let programmatic = false; // ignore resize events caused by our own setBounds
+let saveTimer = null;
+let gripStart = null;
+
+function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen }; }
 
 function pushHistory() {
   if (win && !win.isDestroyed()) win.webContents.send('history:update', history.list(70));
 }
 
+function sendScale() {
+  if (win && !win.isDestroyed()) win.webContents.send('scale:update', { scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE });
+}
+
+function scheduleSave() {
+  if (shotDir || !settingsFile) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (!win || win.isDestroyed()) return;
+    const b = win.getBounds();
+    try { S.saveSettings(settingsFile, { scale: scale, x: b.x, y: b.y }); } catch (e) { /* ignore */ }
+  }, 400);
+}
+
+function setProgrammaticBounds(b) {
+  programmatic = true;
+  win.setBounds(b);
+  setTimeout(() => { programmatic = false; }, 150);
+}
+
 function createWindow() {
   const wa = screen.getPrimaryDisplay().workArea;
+  const size = S.sizeForScale(scale, mode());
+  let x = Math.round(wa.x + (wa.width - size.width) / 2);
+  let y = Math.round(wa.y + wa.height - size.height - 10);
+  if (settings.x !== null && !shotDir) {
+    const saved = { x: settings.x, y: settings.y, width: size.width, height: size.height };
+    const disp = screen.getDisplayMatching(saved).workArea;
+    const c = S.clampToWorkArea(saved, disp);
+    x = c.x; y = c.y;
+  }
   const opts = {
-    width: WIN_W,
-    height: BASE_H,
-    x: Math.round(wa.x + (wa.width - WIN_W) / 2),
-    y: Math.round(wa.y + wa.height - BASE_H - 10),
+    width: size.width,
+    height: size.height,
+    x: x,
+    y: y,
     frame: false,
-    resizable: false,
+    resizable: true,
     maximizable: false,
     fullscreenable: false,
     alwaysOnTop: true,
@@ -53,28 +87,48 @@ function createWindow() {
   win = new BrowserWindow(opts);
   win.setAlwaysOnTop(true, 'screen-saver');
   if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  updateAspect();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.once('ready-to-show', () => win.showInactive());
+  win.once('ready-to-show', () => { win.showInactive(); sendScale(); });
+  win.webContents.on('did-finish-load', sendScale);
+  win.on('resize', onUserResize);
+  win.on('moved', scheduleSave);
   win.on('closed', () => { win = null; });
 }
 
-function currentWidth() { return WIN_W + (cursorOpen && !calcMode ? CURSOR_W : 0); }
-function baseHeight() { return calcMode ? (calcMode === 'programmer' ? CALC_PROG_H : CALC_H) : BASE_H; }
+function updateAspect() {
+  // Keep resizes proportional to the current mode's layout.
+  if (!win || process.platform === 'linux') return;
+  const b = S.baseSize(mode());
+  try { win.setAspectRatio(b.width / b.height); } catch (e) { /* not supported */ }
+}
 
-// Resize keeping the left edge and the bottom edge anchored, staying inside the display.
+function onUserResize() {
+  if (!win || programmatic) return;
+  const b = win.getContentBounds();
+  scale = S.scaleFromSize(b.width, b.height, mode());
+  sendScale();
+  scheduleSave();
+}
+
+// Resize for a mode change or a scale change, keeping the left edge and the bottom edge anchored.
 function applyBounds() {
   if (!win) return;
   const b = win.getBounds();
   const wa = screen.getDisplayMatching(b).workArea;
-  const w = currentWidth();
+  const size = S.sizeForScale(scale, mode());
   const bottom = b.y + b.height;
-  let h = baseHeight() + (historyOpen ? HIST_H : 0);
-  let y = bottom - h;
-  if (y < wa.y) { y = wa.y; h = Math.min(h, bottom - wa.y); }
-  let x = b.x;
-  if (x + w > wa.x + wa.width) x = wa.x + wa.width - w;
-  if (x < wa.x) x = wa.x;
-  win.setBounds({ x: x, y: y, width: w, height: h });
+  const target = S.clampToWorkArea({ x: b.x, y: bottom - size.height, width: size.width, height: size.height }, wa);
+  updateAspect();
+  setProgrammaticBounds(target);
+  sendScale();
+}
+
+function setScale(next) {
+  scale = S.clampScale(next);
+  applyBounds();
+  scheduleSave();
+  return scale;
 }
 
 function setHistoryOpen(open) {
@@ -97,9 +151,31 @@ function registerIpc() {
     platform: PLATFORM,
     shortcuts: allShortcuts(process.platform),
     injector: injector.status(),
-    // macOS only: key injection needs the Accessibility permission (null = not applicable).
     accessibility: process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(false) : null,
+    scale: { scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE },
   }));
+  ipcMain.handle('scale:get', () => ({ scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE }));
+  ipcMain.handle('scale:step', (_e, dir) => setScale(S.stepScale(scale, dir > 0 ? 1 : -1)));
+  ipcMain.handle('scale:reset', () => setScale(S.DEFAULT_SCALE));
+  ipcMain.handle('scale:set', (_e, s) => setScale(s));
+  // Bottom-right resize grip (frameless windows have no visible resize handle).
+  ipcMain.on('grip:start', () => { if (win) gripStart = win.getBounds(); });
+  ipcMain.on('grip:move', (_e, dx, dy) => {
+    if (!win || !gripStart) return;
+    const base = S.baseSize(mode());
+    const aspect = base.width / base.height;
+    // Follow whichever drag axis implies the larger change, keeping the aspect ratio.
+    const wFromX = gripStart.width + dx;
+    const wFromY = (gripStart.height + dy) * aspect;
+    const w = Math.abs(dx) >= Math.abs(dy * aspect) ? wFromX : wFromY;
+    const s = S.clampScale(w / base.width);
+    const size = S.sizeForScale(s, mode());
+    scale = s;
+    const wa = screen.getDisplayMatching(gripStart).workArea;
+    setProgrammaticBounds(S.clampToWorkArea({ x: gripStart.x, y: gripStart.y, width: size.width, height: size.height }, wa));
+    sendScale();
+  });
+  ipcMain.on('grip:end', () => { gripStart = null; scheduleSave(); });
   ipcMain.handle('cursor:toggle', (_e, open) => setCursorOpen(!!open));
   ipcMain.handle('calc:mode', (_e, on) => {
     calcMode = on ? (typeof on === 'string' ? on : 'standard') : null;
@@ -153,13 +229,13 @@ async function runScreenshots(dir) {
     await sleep(350);
     const img = await win.webContents.capturePage();
     fs.writeFileSync(path.join(dir, name), img.toPNG());
-    console.log('saved', path.join(dir, name), img.getSize().width + 'x' + img.getSize().height);
+    console.log('saved', path.join(dir, name), img.getSize().width + 'x' + img.getSize().height, 'scale', scale);
   };
   ['hello world', 'git commit -m "fix typo in README"', 'https://example.com/a/really/long/url/that/should/be/truncated/in/the/dropdown/display/because/it/is/long?x=1&y=2&z=3',
     'line one\nline two\nline three', 'TODO: remember to buy milk'].forEach((t) => history.add(t));
   pushHistory();
   await sleep(800);
-  await win.webContents.executeJavaScript("document.getElementById('notice').click()"); // dismiss the permission banner for clean shots
+  await win.webContents.executeJavaScript("document.getElementById('notice').click()");
   await shot('1-qwerty.png');
   await click('[data-shift="1"]');
   await shot('1b-qwerty-shift.png');
@@ -174,14 +250,12 @@ async function runScreenshots(dir) {
   await sleep(400);
   await click('#cursor-toggle');
   await sleep(400);
-  console.log('expanded bounds', JSON.stringify(win.getBounds()));
   await shot('4-cursor-numpad-expanded.png');
   await click('[data-layout="symbols"]');
   await shot('5-symbols-expanded.png');
   await click('[data-layout="qwerty"]');
   await click('#cursor-toggle');
   await sleep(400);
-  console.log('collapsed bounds', JSON.stringify(win.getBounds()));
   await shot('6-collapsed-again.png');
   await click('[data-layout="symbols"]');
   await click('[data-pwgen]');
@@ -197,24 +271,46 @@ async function runScreenshots(dir) {
   await click('#calc-toggle');
   await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('standard')");
   await sleep(400);
-  console.log('calc bounds', JSON.stringify(win.getBounds()));
   await shot('9-calc-standard.png');
   await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('scientific')");
   await shot('10-calc-scientific.png');
   await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('programmer')");
   await sleep(400);
-  console.log('prog bounds', JSON.stringify(win.getBounds()));
   await shot('11-calc-programmer.png');
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('standard')");
+  await click('#calc-toggle');
+  // Default scale reference (original 100%) and ~175% scale.
+  setScale(1.0);
+  await sleep(500);
+  await shot('12-scale-100.png');
+  setScale(S.DEFAULT_SCALE);
+  await sleep(500);
+  await shot('13-scale-default.png');
+  setScale(1.75);
+  await sleep(500);
+  await shot('14-scale-175.png');
+  await click('#cursor-toggle');
+  await sleep(500);
+  console.log('expanded at 175%', JSON.stringify(win.getBounds()));
+  await shot('15-scale-175-expanded.png');
+  await click('#cursor-toggle');
+  await click('#calc-toggle');
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('programmer')");
+  await sleep(500);
+  await shot('16-scale-175-programmer.png');
   app.quit();
 }
 
 app.whenReady().then(() => {
   if (process.platform === 'darwin' && app.dock) app.dock.hide();
+  settingsFile = path.join(app.getPath('userData'), 'window-settings.json');
+  if (!shotDir) {
+    settings = S.loadSettings(settingsFile);
+    scale = settings.scale;
+  }
   registerIpc();
-  // Ask macOS to show its standard Accessibility prompt once (no prompt in screenshot mode).
-  if (process.platform === 'darwin' && !process.env.OSK_SCREENSHOT_DIR) systemPreferences.isTrustedAccessibilityClient(true);
+  if (process.platform === 'darwin' && !shotDir) systemPreferences.isTrustedAccessibilityClient(true);
   watcher = new ClipboardWatcher(() => clipboard.readText(), history, pushHistory);
-  const shotDir = process.env.OSK_SCREENSHOT_DIR;
   if (!shotDir) watcher.start(500);
   createWindow();
   if (process.env.OSK_DEBUG) win.webContents.on('console-message', (_e, l, m, line, src) => console.log('[renderer]', m, src + ':' + line));
@@ -222,4 +318,3 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
-

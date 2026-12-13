@@ -256,5 +256,37 @@
   document.getElementById('calc-toggle').addEventListener('click', function () { setCalc(!calcOpen); });
   document.getElementById('calc-back').addEventListener('click', function () { setCalc(false); });
   window.OSK_UI = { setCalc: setCalc, openPw: openPw, genPw: genPw, revealPw: function () { pwShown = true; renderPw(); } };
+
+  // ---------- scaling / resizing ----------
+  function applyScale(info) {
+    if (!info || !info.scale) return;
+    document.documentElement.style.zoom = String(info.scale);
+    document.getElementById('scale-reset').textContent = Math.round(info.scale * 100) + '%';
+    document.getElementById('scale-down').disabled = info.scale <= info.min + 1e-6;
+    document.getElementById('scale-up').disabled = info.scale >= info.max - 1e-6;
+  }
+  document.getElementById('scale-down').addEventListener('click', function () { window.osk.scaleStep(-1).then(function (s) { applyScale({ scale: s, min: 0.8, max: 2.5 }); }); });
+  document.getElementById('scale-up').addEventListener('click', function () { window.osk.scaleStep(1).then(function (s) { applyScale({ scale: s, min: 0.8, max: 2.5 }); }); });
+  document.getElementById('scale-reset').addEventListener('click', function () { window.osk.scaleReset().then(function (s) { applyScale({ scale: s, min: 0.8, max: 2.5 }); }); });
+  window.osk.onScale(applyScale);
+  window.osk.scaleGet().then(applyScale);
+
+  (function () {
+    var grip = document.getElementById('resize-grip');
+    var start = null;
+    grip.addEventListener('pointerdown', function (e) {
+      start = { x: e.screenX, y: e.screenY };
+      grip.setPointerCapture(e.pointerId);
+      window.osk.gripStart();
+      e.preventDefault();
+    });
+    grip.addEventListener('pointermove', function (e) {
+      if (!start) return;
+      window.osk.gripMove(e.screenX - start.x, e.screenY - start.y);
+    });
+    function end() { if (start) { start = null; window.osk.gripEnd(); } }
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+  })();
 })();
 
