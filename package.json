@@ -1,6 +1,6 @@
 {
   "name": "onscreen-keyboard",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Cross-platform on-screen keyboard (Windows, macOS, Linux) with OS-aware shortcuts and a clipboard history",
   "main": "main.js",
   "license": "MIT",
@@ -49,6 +49,7 @@
       ],
       "icon": "build/icon.icns",
       "hardenedRuntime": false,
+      "identity": null,
       "gatekeeperAssess": false,
       "artifactName": "On-Screen-Keyboard-${version}-arm64.${ext}",
       "extendInfo": {

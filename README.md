@@ -114,8 +114,8 @@ npm install
 npm run dist        # builds dist/On-Screen-Keyboard-<version>-arm64.dmg
 ```
 
-The app is **On-Screen Keyboard** (bundle id `com.razrman.onscreenkeyboard`), arm64, ad-hoc signed (no Apple
-Developer ID). macOS ties privacy permissions to the app itself, which is why an installed app is better than
+The app is **On-Screen Keyboard** (bundle id `com.razrman.onscreenkeyboard`), arm64, signed with the local self-signed
+certificate "OSK Local Signing" (no Apple Developer ID; see "Stable local signing on macOS" below). macOS ties privacy permissions to the app itself, which is why an installed app is better than
 `npm start`: when started with `npm start`, macOS checks the permissions of the plain Electron bundle (or of the
 terminal / app that launched it), so allowing Terminal does not necessarily allow the keyboard.
 
@@ -124,6 +124,72 @@ terminal / app that launched it), so allowing Terminal does not necessarily allo
 3. Allow **On-Screen Keyboard** in **System Settings > Privacy & Security > Accessibility** (typing and raising windows)
    and in **Screen & System Audio Recording** (window thumbnails). The app asks for Accessibility on first launch.
 4. Quit and reopen the app.
+
+
+## Stable local signing on macOS (keeps permissions across updates)
+
+The app has no Apple Developer ID. Earlier DMGs were **ad-hoc signed**, and an ad-hoc signature's designated
+requirement is the code hash, which changes on every build. macOS ties Accessibility, Screen & System Audio
+Recording and Input Monitoring to that requirement, so each update looked like a new app and the permissions
+stopped matching (even though Settings still showed the old entry as on).
+
+Since 1.1.2 the macOS build is signed with a self-signed code-signing certificate called **OSK Local Signing** in
+the login keychain. Its designated requirement is
+
+    identifier "com.razrman.onscreenkeyboard" and certificate root = H"<SHA-1 of the certificate>"
+
+which stays the same for every build signed with that certificate, so permissions granted to 1.1.2 carry over to
+later versions. After installing 1.1.2 the permissions have to be granted one last time. The certificate does not
+need to be trusted, and Gatekeeper still asks for right-click > **Open** on first launch, as before.
+
+How it works: `scripts/adhoc-sign.js` (the electron-builder `afterPack` hook) looks for the "OSK Local Signing"
+identity with `security find-identity -p codesigning` and signs every Mach-O file, every nested bundle (Electron
+helpers, frameworks, `native/capshelper`) and then the app itself with it, inside-out. If the identity is missing
+it falls back to ad-hoc signing. `build.mac.identity` is `null` so electron-builder does not re-sign afterwards.
+Set `OSK_SIGN_IDENTITY=adhoc` to force ad-hoc signing, or `OSK_SIGN_IDENTITY=<SHA-1>` to pick another identity.
+Windows and Linux builds are not affected.
+
+Check a build:
+
+```bash
+codesign -dv --verbose=2 "/Applications/On-Screen Keyboard.app"   # Authority=OSK Local Signing
+codesign -d -r- "/Applications/On-Screen Keyboard.app"            # certificate root = H"..."
+codesign --verify --deep --strict "/Applications/On-Screen Keyboard.app"
+```
+
+### Recreating the certificate
+
+Only needed if the login keychain loses it (for example on a new Mac). A newly created certificate has a new
+SHA-1, so the designated requirement changes and the permissions must be granted once more. To keep the same
+identity, export it from Keychain Access (login > My Certificates, including the private key) to a
+password-protected `.p12` kept somewhere safe, never in this repo.
+
+```bash
+umask 077; T=$(mktemp -d); cd "$T"
+cat > cnf <<'EOF'
+[req]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[dn]
+CN = OSK Local Signing
+O = razrman
+[ext]
+basicConstraints = critical, CA:false
+keyUsage = critical, digitalSignature
+extendedKeyUsage = critical, codeSigning
+subjectKeyIdentifier = hash
+EOF
+openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -nodes -keyout key.pem -out cert.pem -config cnf
+# random throwaway password, only held in this shell
+P=$(openssl rand -hex 24)
+# macOS cannot import AES-encrypted .p12 files made by LibreSSL, so use the legacy 3DES/SHA-1 encoding
+openssl pkcs12 -export -inkey key.pem -in cert.pem -out id.p12 -passout pass:"$P" \
+  -name "OSK Local Signing" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+security import id.p12 -k ~/Library/Keychains/login.keychain-db -P "$P" -T /usr/bin/codesign -T /usr/bin/security
+unset P; cd ~; rm -rf "$T"
+security find-identity -p codesigning    # lists "OSK Local Signing" (shown as CSSMERR_TP_NOT_TRUSTED, which is fine)
+```
 
 ## Credits
 
