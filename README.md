@@ -83,6 +83,14 @@ The window never takes focus, so whatever you click here is typed into the app y
   app's user-data folder and restored on the next launch. Switching modes (expand panel, Calc, Programmer, clipboard
   history) keeps the current scale.
 - Drag the title bar to move the window; ✕ quits.
+- **Dock, taskbar and menu-bar icon** (1.1.3): the app shows its icon in the macOS Dock, where it can be pinned
+  with right-click > Options > **Keep in Dock**. Clicking the Dock icon shows the keyboard and brings it to the front
+  without giving it key focus, and the Dock icon's right-click menu has **Show Keyboard** and **Hide Keyboard**.
+  There is also a menu-bar icon on macOS (a keyboard template image that follows light and dark menu bars) and a
+  tray icon on Windows and Linux, with **Show Keyboard**, **Hide Keyboard** and **Quit**. On Windows and Linux the
+  app has a taskbar entry with the app icon, which can be pinned. **Hide Keyboard** only hides the window; the app
+  keeps running and can be brought back from the Dock, menu-bar or tray icon. **Quit** (tray menu or the ✕ button)
+  exits the app completely.
 
 ## Screenshots
 
@@ -259,4 +267,5 @@ Other scripts:
 - `src/keyCodes.js` physical keycode -> on-screen key id · `src/physKeys.js` global key hook + injected-key filter · `renderer/phys.js` key animation
 - `src/platform.js` OS/modifier mapping · `src/clipboardHistory.js` history + watcher · `src/layouts.js` key layouts ·
   `src/injector.js` nut.js wrapper
+- `src/presence.js` Dock / taskbar / tray menu definitions and tray icon choice · `renderer/assets/trayTemplate*.png` macOS menu-bar template icon · `renderer/assets/tray*.png` Windows/Linux tray icon
 

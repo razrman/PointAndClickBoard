@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, clipboard, screen, systemPreferences, desktopCapturer, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, screen, systemPreferences, desktopCapturer, shell, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { getPlatformInfo, allShortcuts } = require('./src/platform');
@@ -11,6 +11,7 @@ const { LockMonitor, keypadKey } = require('./src/locks');
 const macCaps = require('./src/macCaps');
 const S = require('./src/scale');
 const { PhysicalKeyWatcher } = require('./src/physKeys');
+const presence = require('./src/presence');
 const { execFile } = require('child_process');
 
 const PLATFORM = getPlatformInfo(process.platform);
@@ -122,7 +123,7 @@ function createWindow() {
     maximizable: false,
     fullscreenable: false,
     alwaysOnTop: true,
-    skipTaskbar: true,
+    skipTaskbar: presence.skipTaskbar(), // show a taskbar entry on Windows/Linux so it can be pinned
     focusable: false, // never steal focus from the app being typed into
     show: false,
     backgroundColor: '#1b1c21',
@@ -144,7 +145,70 @@ function createWindow() {
   win.webContents.on('did-finish-load', sendScale);
   win.on('resize', onUserResize);
   win.on('moved', scheduleSave);
+  win.on('show', updateTrayMenu);
+  win.on('hide', updateTrayMenu);
+  win.on('close', () => { if (!quitting) scheduleSave(); });
   win.on('closed', () => { win = null; });
+}
+
+// ---------- Dock, taskbar and menu-bar (tray) presence ----------
+let tray = null;
+let quitting = false;
+
+function keyboardVisible() {
+  return !!(win && !win.isDestroyed() && win.isVisible());
+}
+
+// Show the keyboard without giving it key focus, so typing still goes to the target app.
+function showKeyboard() {
+  if (!win || win.isDestroyed()) createWindow();
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.showInactive();
+  win.moveTop();
+  updateTrayMenu();
+}
+
+function hideKeyboard() {
+  if (win && !win.isDestroyed()) win.hide();
+  updateTrayMenu();
+}
+
+function quitApp() {
+  quitting = true;
+  app.quit();
+}
+
+function presenceActions() {
+  return { show: showKeyboard, hide: hideKeyboard, quit: quitApp };
+}
+
+function updateTrayMenu() {
+  if (!tray || tray.isDestroyed()) return;
+  tray.setContextMenu(Menu.buildFromTemplate(presence.trayMenuTemplate(presenceActions(), keyboardVisible())));
+}
+
+function createTray() {
+  if (shotDir) return; // screenshots: no menu-bar icon needed
+  try {
+    const icon = nativeImage.createFromPath(path.join(__dirname, 'renderer', 'assets', presence.trayIconName(process.platform)));
+    if (process.platform === 'darwin') icon.setTemplateImage(true);
+    tray = new Tray(icon);
+    tray.setToolTip('On-Screen Keyboard');
+    updateTrayMenu();
+    // Left click on the tray icon shows the keyboard (Windows/Linux); on macOS it opens the menu.
+    if (process.platform !== 'darwin') tray.on('click', showKeyboard);
+  } catch (e) {
+    console.error('tray icon unavailable:', e && e.message);
+    tray = null;
+  }
+}
+
+function setupDock() {
+  if (process.platform !== 'darwin' || !app.dock) return;
+  // Keep the Dock icon (it can be pinned with "Keep in Dock") and give it Show / Hide in its right-click menu.
+  app.dock.setMenu(Menu.buildFromTemplate(presence.dockMenuTemplate(presenceActions())));
+  app.dock.show().catch(() => {});
 }
 
 function updateAspect() {
@@ -350,7 +414,7 @@ function registerIpc() {
     applyBounds('left');
     return pwOpen;
   });
-  ipcMain.handle('app:quit', () => app.quit());
+  ipcMain.handle('app:quit', () => quitApp());
 }
 
 async function runScreenshots(dir) {
@@ -501,7 +565,7 @@ async function runScreenshots(dir) {
 }
 
 app.whenReady().then(() => {
-  if (process.platform === 'darwin' && app.dock) app.dock.hide();
+  setupDock();
   settingsFile = path.join(app.getPath('userData'), 'window-settings.json');
   if (!shotDir) {
     settings = S.loadSettings(settingsFile);
@@ -517,8 +581,18 @@ app.whenReady().then(() => {
   if (!shotDir) physWatcher.start();
   lockMonitor.start(500, pushLocks);
   createWindow();
+  createTray();
   if (process.env.OSK_DEBUG) win.webContents.on('console-message', (_e, l, m, line, src) => console.log('[renderer]', m, src + ':' + line));
   if (shotDir) win.webContents.once('did-finish-load', () => runScreenshots(path.resolve(shotDir)).catch((e) => { console.error(e); app.quit(); }));
 });
 
-app.on('window-all-closed', () => app.quit());
+// Clicking the Dock icon (macOS) or launching the app again shows the keyboard.
+app.on('activate', () => showKeyboard());
+
+app.on('before-quit', () => { quitting = true; });
+
+// The window's close button quits. If the window goes away any other way while the app keeps running, it can
+// still be reached from the tray / menu-bar icon or the Dock, which recreate it.
+app.on('window-all-closed', () => { if (quitting || !tray) app.quit(); });
+
+app.on('will-quit', () => { if (tray && !tray.isDestroyed()) tray.destroy(); });
