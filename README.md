@@ -7,6 +7,7 @@ A small always-on-top virtual keyboard for **Windows, macOS and Linux (X11)**, b
 ## Contents
 
 - [Install on macOS](#install-on-macos-dmg)
+- [Install on Windows](#install-on-windows-x64)
 - [First launch](#first-launch)
 - [Typing: letters and symbols](#typing-letters-and-symbols)
 - [Modifiers, shortcuts and function keys](#modifiers-shortcuts-and-function-keys)
@@ -39,6 +40,17 @@ A small always-on-top virtual keyboard for **Windows, macOS and Linux (X11)**, b
 An installed app is better than `npm start`: when started with `npm start`, macOS checks the permissions of the plain Electron bundle (or of the terminal that launched it).
 
 On Windows use the NSIS installer or the portable `.exe`; on Linux the AppImage or `.deb`.
+
+## Install on Windows (x64)
+
+**On-Screen-Keyboard-Setup-<version>-x64.exe** is an NSIS installer for Windows 10/11 (64-bit). It installs **per user** (into `%LOCALAPPDATA%\Programs\On-Screen Keyboard`), so it does not need administrator rights, and it creates **Start Menu** and **desktop** shortcuts. Running a newer installer upgrades the existing installation in place. Uninstall from Settings > Apps.
+
+1. Copy the `.exe` to the PC (USB stick, shared folder, or a download from another machine on your network).
+2. Double-click it. The installer is **not code-signed**, so Windows SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
+3. Choose the install folder (or accept the default) and finish. A silent install is also possible: `On-Screen-Keyboard-Setup-<version>-x64.exe /S`.
+4. Start **On-Screen Keyboard** from the Start Menu or desktop shortcut. It shows the PC layout, a tray icon and a taskbar entry (pinnable). The gear menu and the X button are at the upper right.
+
+Notes: apps running as Administrator ignore input from a normal-privilege process, so run the keyboard elevated to type into them. Build the installer on any OS with `npm run dist:win` (output in `dist/`); it uses the Windows x64 prebuilt native modules (uiohook-napi, libnut) and leaves the macOS build config alone. An MSI was not built.
 
 ## First launch
 

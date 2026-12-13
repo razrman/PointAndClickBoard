@@ -14,6 +14,7 @@ a{color:#0a58ca}</style></head><body><main>
 <h2 id="contents">Contents</h2>
 <ul>
 <li><a href="#install-on-macos-dmg">Install on macOS</a></li>
+<li><a href="#install-on-windows-x64">Install on Windows</a></li>
 <li><a href="#first-launch">First launch</a></li>
 <li><a href="#typing-letters-and-symbols">Typing: letters and symbols</a></li>
 <li><a href="#modifiers-shortcuts-and-function-keys">Modifiers, shortcuts and function keys</a></li>
@@ -45,6 +46,15 @@ a{color:#0a58ca}</style></head><body><main>
 </ol>
 <p>An installed app is better than <code>npm start</code>: when started with <code>npm start</code>, macOS checks the permissions of the plain Electron bundle (or of the terminal that launched it).</p>
 <p>On Windows use the NSIS installer or the portable <code>.exe</code>; on Linux the AppImage or <code>.deb</code>.</p>
+<h2 id="install-on-windows-x64">Install on Windows (x64)</h2>
+<p><strong>On-Screen-Keyboard-Setup-&lt;version&gt;-x64.exe</strong> is an NSIS installer for Windows 10/11 (64-bit). It installs <strong>per user</strong> (into <code>%LOCALAPPDATA%\Programs\On-Screen Keyboard</code>), so it does not need administrator rights, and it creates <strong>Start Menu</strong> and <strong>desktop</strong> shortcuts. Running a newer installer upgrades the existing installation in place. Uninstall from Settings &gt; Apps.</p>
+<ol>
+<li>Copy the <code>.exe</code> to the PC (USB stick, shared folder, or a download from another machine on your network).</li>
+<li>Double-click it. The installer is <strong>not code-signed</strong>, so Windows SmartScreen shows "Windows protected your PC". Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+<li>Choose the install folder (or accept the default) and finish. A silent install is also possible: <code>On-Screen-Keyboard-Setup-&lt;version&gt;-x64.exe /S</code>.</li>
+<li>Start <strong>On-Screen Keyboard</strong> from the Start Menu or desktop shortcut. It shows the PC layout, a tray icon and a taskbar entry (pinnable). The gear menu and the X button are at the upper right.</li>
+</ol>
+<p>Notes: apps running as Administrator ignore input from a normal-privilege process, so run the keyboard elevated to type into them. Build the installer on any OS with <code>npm run dist:win</code> (output in <code>dist/</code>); it uses the Windows x64 prebuilt native modules (uiohook-napi, libnut) and leaves the macOS build config alone. An MSI was not built.</p>
 <h2 id="first-launch">First launch</h2>
 <p>The keyboard opens near the bottom of the screen. Drag its top bar to move it. Click a key and the character goes to the app in front. The top bar holds, from left to right on the Mac layout: the three window dots, the gear menu, the title, the lock lights, the size buttons (<strong>A−</strong>, <strong>125%</strong>, <strong>A+</strong>), <strong>Keys</strong> (physical-key animation), <strong>Calc</strong>, <strong>Clipboard</strong>, the <strong>Typing / Active</strong> mode button and the <strong>i</strong> (About) button. On Windows and Linux the gear is at the upper right, next to the <strong>✕</strong> button.</p>
 <h2 id="typing-letters-and-symbols">Typing: letters and symbols</h2>

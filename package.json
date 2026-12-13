@@ -9,7 +9,7 @@
     "test": "node --test test/*.test.js",
     "dist": "node scripts/write-build-info.js && python3 scripts/build-help.py && npm run build:native && electron-builder",
     "dist:mac": "node scripts/write-build-info.js && python3 scripts/build-help.py && npm run build:native && electron-builder --mac",
-    "dist:win": "electron-builder --win",
+    "dist:win": "node scripts/write-build-info.js && python3 scripts/build-help.py && node scripts/build-win.js",
     "dist:linux": "electron-builder --linux",
     "screenshots": "OSK_SCREENSHOT_DIR=./screenshots electron .",
     "inject-test": "node scripts/inject-test.js",
@@ -78,9 +78,15 @@
     },
     "win": {
       "target": [
-        "nsis",
-        "portable"
-      ]
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "On-Screen-Keyboard-Setup-${version}-x64.${ext}"
     },
     "linux": {
       "target": [
@@ -89,7 +95,20 @@
       ],
       "category": "Utility"
     },
-    "afterPack": "scripts/adhoc-sign.js"
+    "afterPack": "scripts/adhoc-sign.js",
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "On-Screen Keyboard",
+      "uninstallDisplayName": "On-Screen Keyboard",
+      "deleteAppDataOnUninstall": false,
+      "guid": "6b1f0b0e-5c1e-4c0e-9d57-0a5d4e2f7a31",
+      "artifactName": "On-Screen-Keyboard-Setup-${version}-x64.${ext}"
+    }
   },
   "dependencies": {
     "@nut-tree-fork/nut-js": "^4.2.0",
