@@ -1,0 +1,26 @@
+// Lists on-screen windows with their owner pid (JavaScript for Automation; ships with macOS, no compile step).
+// Prints a JSON array: [{ id, pid, owner, title, layer, w, h, bundlePath }]. Window titles of other apps are only
+// filled in when Screen Recording is granted; the rest (ids, pids, layers, sizes) never need a permission.
+ObjC.import('CoreGraphics');
+ObjC.import('Foundation');
+ObjC.import('AppKit');
+function run() {
+  var opts = $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements;
+  var raw = $.CGWindowListCopyWindowInfo(opts, $.kCGNullWindowID);
+  var arr = ObjC.deepUnwrap(ObjC.castRefToObject(raw)) || [];
+  var paths = {};
+  var out = [];
+  arr.forEach(function (w) {
+    var pid = w.kCGWindowOwnerPID;
+    if (!(pid in paths)) {
+      var app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);
+      paths[pid] = (app && app.bundleURL && !app.bundleURL.isNil()) ? ObjC.unwrap(app.bundleURL.path) : null;
+    }
+    var b = w.kCGWindowBounds || {};
+    out.push({
+      id: w.kCGWindowNumber, pid: pid, owner: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '',
+      layer: w.kCGWindowLayer, w: b.Width || 0, h: b.Height || 0, bundlePath: paths[pid],
+    });
+  });
+  return JSON.stringify(out);
+}

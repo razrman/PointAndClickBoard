@@ -31,16 +31,16 @@ test('A- / A+ step by 10% on a 10% grid and stop at the limits', () => {
 });
 
 test('base sizes per mode', () => {
-  assert.deepStrictEqual(S.baseSize({}), { width: 892, height: 372 });
-  assert.deepStrictEqual(S.baseSize({ cursor: true }), { width: 892 + 436, height: 372 });
-  assert.deepStrictEqual(S.baseSize({ history: true }), { width: 892, height: 372 + 250 });
-  assert.deepStrictEqual(S.baseSize({ calc: 'standard', cursor: true }), { width: 892, height: 440 });
-  assert.deepStrictEqual(S.baseSize({ calc: 'programmer' }), { width: 892, height: 600 });
+  assert.deepStrictEqual(S.baseSize({}), { width: 922, height: 372 });
+  assert.deepStrictEqual(S.baseSize({ cursor: true }), { width: 922 + 436, height: 372 });
+  assert.deepStrictEqual(S.baseSize({ history: true }), { width: 922, height: 372 + 250 });
+  assert.deepStrictEqual(S.baseSize({ calc: 'standard', cursor: true }), { width: 922, height: 440 });
+  assert.deepStrictEqual(S.baseSize({ calc: 'programmer' }), { width: 922, height: 600 });
 });
 
 test('mode switches keep the current scale', () => {
   const scale = 1.75;
-  for (const m of [{}, { cursor: true }, { history: true }, { calc: 'scientific' }, { calc: 'programmer' }]) {
+  for (const m of [{}, { cursor: true }, { history: true }, { windows: true }, { windows: true, cursor: true }, { calc: 'scientific' }, { calc: 'programmer' }]) {
     const size = S.sizeForScale(scale, m);
     const base = S.baseSize(m);
     assert.ok(Math.abs(size.width / base.width - scale) < 0.002);
@@ -50,8 +50,8 @@ test('mode switches keep the current scale', () => {
 });
 
 test('scale from a resized window uses the limiting dimension', () => {
-  assert.strictEqual(S.scaleFromSize(892 * 1.5, 372 * 1.5, {}), 1.5);
-  assert.strictEqual(S.scaleFromSize(892 * 2, 372 * 1.2, {}), 1.2);
+  assert.strictEqual(S.scaleFromSize(922 * 1.5, 372 * 1.5, {}), 1.5);
+  assert.strictEqual(S.scaleFromSize(922 * 2, 372 * 1.2, {}), 1.2);
 });
 
 test('window is kept inside the work area', () => {
@@ -68,10 +68,10 @@ test('settings persist to JSON and survive a reload', () => {
   const file = path.join(dir, 'sub', 'window-settings.json');
   assert.deepStrictEqual(S.loadSettings(file), S.defaultSettings()); // missing file
   S.saveSettings(file, { scale: 1.75, x: 120, y: 340 });
-  assert.deepStrictEqual(S.loadSettings(file), { version: 1, scale: 1.75, x: 120, y: 340 });
+  assert.deepStrictEqual(S.loadSettings(file), { version: 1, scale: 1.75, x: 120, y: 340, windows: false });
   fs.writeFileSync(file, '{not json');
   assert.deepStrictEqual(S.loadSettings(file), S.defaultSettings()); // corrupt file
   S.saveSettings(file, { scale: 99, x: 'a', y: 3 });
-  assert.deepStrictEqual(S.loadSettings(file), { version: 1, scale: 2.5, x: null, y: null });
+  assert.deepStrictEqual(S.loadSettings(file), { version: 1, scale: 2.5, x: null, y: null, windows: false });
   fs.rmSync(dir, { recursive: true, force: true });
 });

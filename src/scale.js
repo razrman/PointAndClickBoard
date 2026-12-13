@@ -10,7 +10,8 @@ const DEFAULT_SCALE = 1.25; // default key labels are larger than the original 1
 
 // Base (scale = 1) sizes of the window content, matching the CSS layout.
 const BASE = {
-  WIN_W: 892,
+  WIN_W: 922, // 860 keyboard + 2 border + 30 right toggle + 30 left toggle
+  SIDEBAR_W: 222, // window switcher sidebar (incl. its right border)
   CURSOR_W: 436,
   BASE_H: 372,
   HIST_H: 250,
@@ -31,7 +32,7 @@ function stepScale(s, dir) {
   return clampScale(Math.round(n * STEP * 100) / 100);
 }
 
-// mode: { calc: null|'standard'|'scientific'|'programmer', cursor: bool, history: bool }
+// mode: { calc: null|'standard'|'scientific'|'programmer', cursor: bool, history: bool, windows: bool }
 function baseSize(mode) {
   const m = mode || {};
   let w = BASE.WIN_W;
@@ -42,6 +43,7 @@ function baseSize(mode) {
     h = BASE.BASE_H;
     if (m.cursor) w += BASE.CURSOR_W;
   }
+  if (m.windows) w += BASE.SIDEBAR_W;
   if (m.history) h += BASE.HIST_H;
   return { width: w, height: h };
 }
@@ -70,14 +72,23 @@ function clampToWorkArea(bounds, wa) {
   return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
 }
 
+// New bounds for a size change that keeps one vertical edge fixed: anchor 'left' (default) keeps the left edge,
+// 'right' keeps the right edge (the window grows leftward). The bottom edge always stays put. Result is clamped to the
+// work area, so a window near a screen edge shifts instead of running off it.
+function anchoredBounds(cur, size, anchor, wa) {
+  const x = anchor === 'right' ? cur.x + cur.width - size.width : cur.x;
+  const y = cur.y + cur.height - size.height;
+  return clampToWorkArea({ x: x, y: y, width: size.width, height: size.height }, wa);
+}
+
 function defaultSettings() {
-  return { version: 1, scale: DEFAULT_SCALE, x: null, y: null };
+  return { version: 1, scale: DEFAULT_SCALE, x: null, y: null, windows: false };
 }
 
 function sanitizeSettings(raw) {
   const d = defaultSettings();
   if (!raw || typeof raw !== 'object') return d;
-  const out = { version: 1, scale: clampScale(raw.scale === undefined ? d.scale : raw.scale), x: null, y: null };
+  const out = { version: 1, scale: clampScale(raw.scale === undefined ? d.scale : raw.scale), x: null, y: null, windows: raw.windows === true };
   if (Number.isFinite(raw.x) && Number.isFinite(raw.y)) { out.x = Math.round(raw.x); out.y = Math.round(raw.y); }
   return out;
 }
@@ -101,6 +112,6 @@ function saveSettings(file, settings) {
 
 module.exports = {
   MIN_SCALE, MAX_SCALE, STEP, DEFAULT_SCALE, BASE,
-  clampScale, stepScale, baseSize, sizeForScale, scaleFromSize, clampToWorkArea,
+  clampScale, stepScale, baseSize, sizeForScale, scaleFromSize, clampToWorkArea, anchoredBounds,
   defaultSettings, sanitizeSettings, loadSettings, saveSettings,
 };

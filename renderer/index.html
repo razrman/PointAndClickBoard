@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file:; script-src file:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file:; script-src file:; img-src data:">
   <title>On-Screen Keyboard</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -27,6 +27,23 @@
     <div id="history-list"></div>
   </div>
   <div id="main">
+    <button id="win-toggle" title="Show open windows" aria-expanded="false">&#9666;</button>
+    <div id="win-panel" hidden>
+      <div id="win-inner">
+        <div id="win-head">
+          <span>Windows</span>
+          <button id="win-refresh" class="tb-btn" title="Refresh the window list">&#8635;</button>
+        </div>
+        <div id="win-banner" hidden>
+          <div id="win-banner-text"></div>
+          <button id="win-banner-btn" class="tb-btn" hidden>Open System Settings</button>
+        </div>
+        <button id="win-up" class="win-scroll" title="Scroll up">&#9650;</button>
+        <div id="win-list"></div>
+        <button id="win-down" class="win-scroll" title="Scroll down">&#9660;</button>
+        <div id="win-status"></div>
+      </div>
+    </div>
     <div id="left">
       <div id="shortcuts"></div>
       <div id="keys"></div>
@@ -108,6 +125,7 @@
   <script src="../src/password.js"></script>
   <script src="calc.js"></script>
   <script src="renderer.js"></script>
+  <script src="windows.js"></script>
 </body>
 </html>
 

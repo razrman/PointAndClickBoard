@@ -131,3 +131,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: linear-gradient(135deg, transparent 0 45%, #8b90a6 45% 55%, transparent 55% 65%, #8b90a6 65% 75%, transparent 75% 85%, #8b90a6 85% 95%, transparent 95%); }
 .key { font-size: 21px; }
 .key.special { font-size: 16px; }
+
+/* window switcher (left sidebar) */
+#win-toggle { flex: none; width: 26px; margin: 6px 0 8px 4px; background: #2b2d36; border: 1px solid #484b57; border-radius: 6px; font-size: 16px; padding: 0; color: #c9ccda; }
+#win-toggle:hover { background: #3d4f80; color: #fff; }
+#win-toggle[aria-expanded="true"] { background: #3d4f80; }
+#win-panel { flex: none; width: 222px; position: relative; margin-left: 4px; border-right: 1px solid #3a3c46; border-left: 1px solid #3a3c46; background: #202127; }
+#win-panel[hidden] { display: none; }
+#win-inner { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; min-height: 0; }
+#win-head { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; color: #9aa0b4; font-size: 12px; flex: none; }
+#win-head .tb-btn { padding: 1px 8px; font-size: 14px; }
+#win-banner { flex: none; margin: 0 6px 4px; padding: 6px 8px; background: #5a4a1e; border: 1px solid #8a7330; border-radius: 6px; font-size: 11px; line-height: 1.3; color: #ffe9a8; user-select: text; -webkit-user-select: text; }
+#win-banner .tb-btn { margin-top: 5px; font-size: 11px; padding: 2px 8px; }
+.win-scroll { flex: none; height: 18px; margin: 0 6px; background: #2b2d36; border: 1px solid #484b57; border-radius: 5px; font-size: 10px; padding: 0; color: #c9ccda; }
+.win-scroll:hover { background: #3d4f80; }
+#win-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px 6px; display: flex; flex-direction: column; gap: 6px; scrollbar-width: thin; }
+#win-list::-webkit-scrollbar { width: 6px; }
+#win-list::-webkit-scrollbar-thumb { background: #484b57; border-radius: 3px; }
+.win-item { flex: none; display: flex; flex-direction: column; gap: 3px; background: #2b2d36; border: 1px solid #484b57; border-radius: 7px; padding: 4px; text-align: left; }
+.win-item:hover { background: #38497a; border-color: #5b90ff; }
+.win-item:active, .win-item.busy { background: #2f6fed; }
+.win-thumb { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #121318; border-radius: 4px; display: block; }
+.win-thumb.none { visibility: visible; }
+.win-meta { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.win-icon { width: 16px; height: 16px; flex: none; border-radius: 3px; object-fit: contain; }
+.win-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.win-empty { color: #777c90; padding: 14px 6px; text-align: center; font-size: 12px; }
+#win-status { flex: none; min-height: 16px; padding: 1px 8px 3px; font-size: 11px; color: #f0a0a0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

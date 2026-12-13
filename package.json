@@ -12,7 +12,8 @@
     "dist:win": "electron-builder --win",
     "dist:linux": "electron-builder --linux",
     "screenshots": "OSK_SCREENSHOT_DIR=./screenshots electron .",
-    "inject-test": "node scripts/inject-test.js"
+    "inject-test": "node scripts/inject-test.js",
+    "switcher-test": "electron scripts/switcher-test.js"
   },
   "build": {
     "appId": "com.localaicoding.onscreenkeyboard",

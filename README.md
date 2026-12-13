@@ -40,6 +40,21 @@ The window never takes focus, so whatever you click here is typed into the app y
   Randomness comes from crypto.getRandomValues with rejection sampling (no Math.random, no modulo bias).
   A new password is shown masked (eye button reveals it), copied to the clipboard automatically and added to
   Clipboard history marked with 🔒 and masked; its Paste button works like any other entry. Passwords are never logged.
+- **Window switcher** (the ◂ button on the left edge, mirror of the ▸ button on the right): opens a sidebar with a
+  scrollable list of live thumbnails of the windows open on your desktop, each with its app icon and a truncated
+  title. **Click a thumbnail to bring that window to the front**; because the keyboard never takes focus, your next
+  keys type into it. The list refreshes every 2 seconds while open (and with the ⟳ button), is sorted by app name then
+  title so it does not jump around, and never lists the keyboard itself. Scroll with the mouse wheel or the ▲ / ▼
+  buttons (tap, or hold to keep scrolling). The window grows leftward when the sidebar opens (right edge stays put;
+  it shifts instead of leaving the screen), works together with the right panel, follows the A−/A+ scale, and the
+  open/closed state is remembered between launches. Works with Calc as well.
+  - macOS: thumbnails come from Electron's desktopCapturer; the window id is mapped to its owning app with
+    CGWindowList (a small JXA script, src/macWindows.jxa), then the app is raised with System Events and the specific
+    window with AXRaise (matched by title).
+  - Windows: the HWND from the capture id is raised with SetForegroundWindow (restoring minimised windows, with the
+    AttachThreadInput / Alt-tap workaround for the foreground lock) through PowerShell.
+  - Linux (X11): the X window id is raised with `wmctrl -i -a` or `xdotool windowactivate` (install one of them).
+    On Wayland apps cannot raise other windows; the sidebar says so.
 - **Resizable and scalable**: drag any window edge or corner, or the grip in the bottom-right corner, to resize;
   the whole UI (keys, labels, calculator, password generator, clipboard dropdown and cursor/numpad panel) scales
   proportionally and keeps its aspect ratio. The title bar has **A−** / **A+** buttons that step the scale by 10%
@@ -59,6 +74,9 @@ The window never takes focus, so whatever you click here is typed into the app y
 ![Calculator: Standard](docs/9-calc-standard.png)
 ![Calculator: Scientific](docs/10-calc-scientific.png)
 ![Calculator: Programmer and Base64](docs/11-calc-programmer.png)
+![Window switcher sidebar (demo windows)](docs/17-window-sidebar.png)
+![Window switcher and the cursor / numpad panel open together](docs/18-both-panels.png)
+![Window switcher without Screen Recording permission on macOS](docs/19-window-sidebar-permission.png)
 ![Default scale 125%](docs/13-scale-default.png)
 ![175% scale](docs/14-scale-175.png)
 
@@ -78,6 +96,7 @@ Other scripts:
 | --- | --- |
 | `npm test` | Unit tests (platform/modifier mapping, clipboard history, layouts) |
 | `npm run screenshots` | Launches the app and saves PNGs of each layout, the history dropdown the expanded cursor/numpad panel, the password generator and each calculator tab to `./screenshots` |
+| `npm run switcher-test [App]` | Lists the real desktop windows through the switcher (app names only), raises one window of the given app and, on macOS, checks that app became frontmost |
 | `npm run inject-test` | macOS only: types into TextEdit through the injector and reads it back (needs Accessibility) |
 | `npm run dist` | Package for the current OS with electron-builder (output in `dist/`) |
 | `npm run dist:mac` / `dist:win` / `dist:linux` | Package for one target (build on that OS) |
@@ -97,9 +116,17 @@ Other scripts:
   app that launches the keyboard (Electron / OnScreenKeyboard, or your terminal if you start it with `npm start`),
   then restart the keyboard. Until then macOS silently drops the injected keys and the app shows a red banner
   (click it to dismiss). The app asks macOS to show its standard permission prompt on start.
+- **macOS Screen Recording (needed for the window switcher thumbnails)**: open **System Settings > Privacy & Security >
+  Screen & System Audio Recording**, enable the app that launches the keyboard (Electron / OnScreenKeyboard, or your
+  terminal if you use `npm start`) and restart the keyboard. Until then the sidebar shows a banner (with an
+  **Open System Settings** button) and the list stays empty or blank; typing and everything else still works. The
+  keyboard only asks macOS for the permission through the normal capture API and never tries to get around it.
+  Raising a specific window also uses the Accessibility permission above.
 - **Linux X11 vs Wayland**: key injection uses X11 (XTest). On a native **Wayland** session it only reaches XWayland
   apps, not native Wayland windows. Use an X11/Xorg session, or run Wayland apps through XWayland, for full coverage.
   Always-on-top and no-focus behaviour also depend on the window manager (GNOME on Wayland may ignore both).
+- **Windows**: the window switcher cannot raise windows of programs running as Administrator unless the keyboard is
+  elevated too. The screenshots in docs/17-18 use synthetic demo windows (`OSK_DEMO_WINDOWS=1`), never a real desktop.
 - Symbols outside the basic keys (€, ©, …) are typed as Unicode text, which works on macOS and Windows; some Linux
   apps/layouts may not accept every character.
 - The clipboard history sees everything you copy, including passwords from a password manager. Use **Clear history**
@@ -107,6 +134,7 @@ Other scripts:
 
 ## Layout of the code
 
+- `src/windowList.js` window-switcher filtering / ordering / per-OS activation commands · `src/windowSwitcher.js` capture + activation (main process) · `src/macWindows.jxa` macOS window-owner helper · `src/demoWindows.js` synthetic windows for screenshots · `renderer/windows.js` sidebar UI
 - `main.js` window, IPC, clipboard watcher · `preload.js` bridge · `renderer/` UI
 - `src/calculator.js` calculator logic · `src/password.js` password generator · `renderer/calc.js` calculator UI
 - `src/platform.js` OS/modifier mapping · `src/clipboardHistory.js` history + watcher · `src/layouts.js` key layouts ·

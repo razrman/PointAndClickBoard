@@ -1,10 +1,12 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, clipboard, screen, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, screen, systemPreferences, desktopCapturer, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { getPlatformInfo, allShortcuts } = require('./src/platform');
 const { ClipboardHistory, ClipboardWatcher } = require('./src/clipboardHistory');
 const injector = require('./src/injector');
+const { createSwitcher } = require('./src/windowSwitcher');
+const { demoWindows } = require('./src/demoWindows');
 const S = require('./src/scale');
 
 const PLATFORM = getPlatformInfo(process.platform);
@@ -12,6 +14,7 @@ const PLATFORM = getPlatformInfo(process.platform);
 const history = new ClipboardHistory(20);
 let win = null;
 let historyOpen = false;
+let windowsOpen = false; // left window-switcher sidebar (remembered between launches)
 let cursorOpen = false; // remembered for the session (the app's lifetime)
 let watcher = null;
 let calcMode = null; // null = keyboard, otherwise the calc tab name (programmer needs more height)
@@ -24,7 +27,16 @@ let programmatic = false; // ignore resize events caused by our own setBounds
 let saveTimer = null;
 let gripStart = null;
 
-function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen }; }
+function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen, windows: windowsOpen }; }
+
+const DEMO_WINDOWS = process.env.OSK_DEMO_WINDOWS === '1';
+const switcher = createSwitcher({
+  platform: process.platform,
+  desktopCapturer: desktopCapturer,
+  systemPreferences: systemPreferences,
+  getFileIcon: (p) => app.getFileIcon(p, { size: 'small' }),
+  ownSourceId: () => { try { return win && !win.isDestroyed() ? win.getMediaSourceId() : null; } catch (e) { return null; } },
+});
 
 function pushHistory() {
   if (win && !win.isDestroyed()) win.webContents.send('history:update', history.list(70));
@@ -40,7 +52,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => {
     if (!win || win.isDestroyed()) return;
     const b = win.getBounds();
-    try { S.saveSettings(settingsFile, { scale: scale, x: b.x, y: b.y }); } catch (e) { /* ignore */ }
+    try { S.saveSettings(settingsFile, { scale: scale, x: b.x, y: b.y, windows: windowsOpen }); } catch (e) { /* ignore */ }
   }, 400);
 }
 
@@ -111,14 +123,14 @@ function onUserResize() {
   scheduleSave();
 }
 
-// Resize for a mode change or a scale change, keeping the left edge and the bottom edge anchored.
-function applyBounds() {
+// Resize for a mode change or a scale change, keeping the bottom edge and one side anchored
+// ('left' by default; the window-switcher sidebar uses 'right' so it grows leftward).
+function applyBounds(anchor) {
   if (!win) return;
   const b = win.getBounds();
   const wa = screen.getDisplayMatching(b).workArea;
   const size = S.sizeForScale(scale, mode());
-  const bottom = b.y + b.height;
-  const target = S.clampToWorkArea({ x: b.x, y: bottom - size.height, width: size.width, height: size.height }, wa);
+  const target = S.anchoredBounds(b, size, anchor, wa);
   updateAspect();
   setProgrammaticBounds(target);
   sendScale();
@@ -137,6 +149,14 @@ function setHistoryOpen(open) {
   applyBounds();
 }
 
+function setWindowsOpen(open) {
+  if (!win || open === windowsOpen) return windowsOpen;
+  windowsOpen = open;
+  applyBounds('right');
+  scheduleSave();
+  return windowsOpen;
+}
+
 function setCursorOpen(open) {
   if (!win || open === cursorOpen) return cursorOpen;
   cursorOpen = open;
@@ -153,6 +173,7 @@ function registerIpc() {
     injector: injector.status(),
     accessibility: process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(false) : null,
     scale: { scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE },
+    windows: { open: windowsOpen, platform: process.platform, demo: DEMO_WINDOWS, wayland: process.platform === 'linux' && String(process.env.XDG_SESSION_TYPE).toLowerCase() === 'wayland' },
   }));
   ipcMain.handle('scale:get', () => ({ scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE }));
   ipcMain.handle('scale:step', (_e, dir) => setScale(S.stepScale(scale, dir > 0 ? 1 : -1)));
@@ -176,6 +197,20 @@ function registerIpc() {
     sendScale();
   });
   ipcMain.on('grip:end', () => { gripStart = null; scheduleSave(); });
+  ipcMain.handle('windows:toggle', (_e, open) => setWindowsOpen(!!open));
+  ipcMain.handle('windows:list', async () => {
+    if (DEMO_WINDOWS) return { platform: process.platform, permission: { needed: false, granted: true, status: 'granted' }, windows: demoWindows() };
+    return switcher.list();
+  });
+  ipcMain.handle('windows:activate', async (_e, id) => {
+    if (DEMO_WINDOWS) return { ok: false, error: 'Demo window' };
+    return switcher.activate(String(id));
+  });
+  ipcMain.handle('windows:openSettings', () => {
+    if (process.platform !== 'darwin') return false;
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+    return true;
+  });
   ipcMain.handle('cursor:toggle', (_e, open) => setCursorOpen(!!open));
   ipcMain.handle('calc:mode', (_e, on) => {
     calcMode = on ? (typeof on === 'string' ? on : 'standard') : null;
@@ -298,6 +333,26 @@ async function runScreenshots(dir) {
   await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('programmer')");
   await sleep(500);
   await shot('16-scale-175-programmer.png');
+  // Window switcher sidebar (left) and both side panels open, at the default scale.
+  await click('#calc-toggle');
+  setScale(S.DEFAULT_SCALE);
+  await sleep(500);
+  const before = win.getBounds();
+  await click('#win-toggle');
+  await sleep(1800);
+  const after = win.getBounds();
+  console.log('sidebar open: bounds', JSON.stringify(before), '->', JSON.stringify(after),
+    'right edge kept:', before.x + before.width === after.x + after.width, 'windows listed:',
+    await win.webContents.executeJavaScript("document.querySelectorAll('.win-item').length"),
+    'permission:', process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('screen') : 'n/a');
+  await shot('17-window-sidebar.png');
+  await click('#cursor-toggle');
+  await sleep(700);
+  await shot('18-both-panels.png');
+  await click('#cursor-toggle');
+  await click('#win-toggle');
+  await sleep(400);
+  console.log('closed again', JSON.stringify(win.getBounds()));
   app.quit();
 }
 
@@ -307,6 +362,7 @@ app.whenReady().then(() => {
   if (!shotDir) {
     settings = S.loadSettings(settingsFile);
     scale = settings.scale;
+    windowsOpen = settings.windows === true;
   }
   registerIpc();
   if (process.platform === 'darwin' && !shotDir) systemPreferences.isTrustedAccessibilityClient(true);
