@@ -8,6 +8,7 @@ const injector = require('./src/injector');
 const { createSwitcher } = require('./src/windowSwitcher');
 const { demoWindows } = require('./src/demoWindows');
 const { LockMonitor, keypadKey } = require('./src/locks');
+const macCaps = require('./src/macCaps');
 const S = require('./src/scale');
 const { PhysicalKeyWatcher } = require('./src/physKeys');
 const { execFile } = require('child_process');
@@ -296,6 +297,18 @@ function registerIpc() {
   ipcMain.handle('key:tap', async (_e, name, mods, shift) => {
     name = String(name);
     const lockOf = { NumLock: 'num', CapsLock: 'caps', ScrollLock: 'scroll' }[name];
+    if (process.platform === 'darwin' && name === 'CapsLock') {
+      // Synthetic Caps Lock events do not change the macOS Caps Lock state, so toggle it through IOKit.
+      const res = await macCaps.runHelper('toggle');
+      if (res === null) {
+        lockMonitor.setCapsFallback(true);
+        lockMonitor.toggle('caps');
+      } else {
+        await lockMonitor.refresh(); // LED and letter case follow the real state
+      }
+      pushLocks();
+      return;
+    }
     if (lockOf) {
       lockMonitor.toggle(lockOf);
       pushLocks();

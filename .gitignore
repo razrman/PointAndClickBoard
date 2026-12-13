@@ -3,3 +3,5 @@ dist/
 screenshots/
 .DS_Store
 
+native/capshelper
+.diag/

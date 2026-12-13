@@ -73,7 +73,14 @@ class LockMonitor {
     this.os = null;
     this.timer = null;
     this.failures = 0;
+    // macOS fallback when the IOKit Caps Lock helper is unavailable: Caps Lock is tracked in the app.
+    // The internal state follows the real Caps Lock when the OS state changes (physical key), and the
+    // on-screen key flips the internal state.
+    this.capsFallback = false;
+    this.lastOsCaps = null;
   }
+
+  setCapsFallback(on) { this.capsFallback = !!on; }
 
   async queryOS() {
     try {
@@ -93,12 +100,19 @@ class LockMonitor {
 
   async refresh() {
     const os = await this.queryOS();
-    if (os) { this.os = os; this.failures = 0; } else { this.failures++; if (this.failures > 2) this.os = null; }
+    if (os) {
+      if (this.capsFallback && typeof os.caps === 'boolean') {
+        if (this.lastOsCaps !== null && os.caps !== this.lastOsCaps) this.internal.caps = os.caps; // physical Caps Lock changed
+        this.lastOsCaps = os.caps;
+      }
+      this.os = os; this.failures = 0;
+    } else { this.failures++; if (this.failures > 2) this.os = null; }
     return this.state();
   }
 
   state() {
     const s = mergeLocks(this.internal, this.os);
+    if (this.capsFallback) s.caps = !!this.internal.caps;
     return { num: s.num, caps: s.caps, scroll: s.scroll, source: this.os ? 'os' : 'internal' };
   }
 
@@ -108,6 +122,7 @@ class LockMonitor {
     if (!(which in this.internal)) return this.state();
     const cur = this.state();
     this.internal[which] = !cur[which];
+    if (which === 'caps' && this.capsFallback) return this.state();
     if (this.os && typeof this.os[which] === 'boolean') this.os = Object.assign({}, this.os, { [which]: !cur[which] });
     return this.state();
   }

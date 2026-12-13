@@ -1,19 +1,20 @@
 {
   "name": "onscreen-keyboard",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Cross-platform on-screen keyboard (Windows, macOS, Linux) with OS-aware shortcuts and a clipboard history",
   "main": "main.js",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "dist": "electron-builder",
-    "dist:mac": "electron-builder --mac",
+    "dist": "npm run build:native && electron-builder",
+    "dist:mac": "npm run build:native && electron-builder --mac",
     "dist:win": "electron-builder --win",
     "dist:linux": "electron-builder --linux",
     "screenshots": "OSK_SCREENSHOT_DIR=./screenshots electron .",
     "inject-test": "node scripts/inject-test.js",
-    "switcher-test": "electron scripts/switcher-test.js"
+    "switcher-test": "electron scripts/switcher-test.js",
+    "build:native": "node scripts/build-capshelper.js"
   },
   "build": {
     "appId": "com.razrman.onscreenkeyboard",
@@ -27,12 +28,14 @@
       "preload.js",
       "src/**",
       "renderer/**",
-      "package.json"
+      "package.json",
+      "native/**"
     ],
     "asar": true,
     "asarUnpack": [
       "**/*.node",
-      "**/*.dylib"
+      "**/*.dylib",
+      "native/capshelper"
     ],
     "mac": {
       "category": "public.app-category.utilities",
