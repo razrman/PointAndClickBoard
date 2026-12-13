@@ -3,8 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('osk', {
   info: () => ipcRenderer.invoke('info'),
-  type: (text) => ipcRenderer.invoke('key:type', text),
-  tap: (name) => ipcRenderer.invoke('key:tap', name),
+  type: (text, mods, shift) => ipcRenderer.invoke('key:type', text, mods, shift),
+  tap: (name, mods, shift) => ipcRenderer.invoke('key:tap', name, mods, shift),
   shortcut: (action) => ipcRenderer.invoke('key:shortcut', action),
   historyGet: () => ipcRenderer.invoke('history:get'),
   historyToggle: (open) => ipcRenderer.invoke('history:toggle', open),
@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('osk', {
   windowsList: () => ipcRenderer.invoke('windows:list'),
   windowsActivate: (id) => ipcRenderer.invoke('windows:activate', id),
   windowsOpenSettings: () => ipcRenderer.invoke('windows:openSettings'),
+  locksGet: () => ipcRenderer.invoke('locks:get'),
+  onLocks: (cb) => ipcRenderer.on('locks:update', (_e, s) => cb(s)),
   cursorToggle: (open) => ipcRenderer.invoke('cursor:toggle', open),
   copyText: (text) => ipcRenderer.invoke('clip:copy', text),
   readClipboard: () => ipcRenderer.invoke('clip:read'),

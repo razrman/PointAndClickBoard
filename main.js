@@ -7,6 +7,7 @@ const { ClipboardHistory, ClipboardWatcher } = require('./src/clipboardHistory')
 const injector = require('./src/injector');
 const { createSwitcher } = require('./src/windowSwitcher');
 const { demoWindows } = require('./src/demoWindows');
+const { LockMonitor, keypadKey } = require('./src/locks');
 const S = require('./src/scale');
 
 const PLATFORM = getPlatformInfo(process.platform);
@@ -29,6 +30,7 @@ let gripStart = null;
 
 function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen, windows: windowsOpen }; }
 
+const lockMonitor = new LockMonitor({ platform: process.platform, macScript: fs.readFileSync(path.join(__dirname, 'src', 'macLocks.jxa'), 'utf8') });
 const DEMO_WINDOWS = process.env.OSK_DEMO_WINDOWS === '1';
 const switcher = createSwitcher({
   platform: process.platform,
@@ -37,6 +39,10 @@ const switcher = createSwitcher({
   getFileIcon: (p) => app.getFileIcon(p, { size: 'small' }),
   ownSourceId: () => { try { return win && !win.isDestroyed() ? win.getMediaSourceId() : null; } catch (e) { return null; } },
 });
+
+function pushLocks() {
+  if (win && !win.isDestroyed()) win.webContents.send('locks:update', lockMonitor.state());
+}
 
 function pushHistory() {
   if (win && !win.isDestroyed()) win.webContents.send('history:update', history.list(70));
@@ -172,6 +178,9 @@ function registerIpc() {
     shortcuts: allShortcuts(process.platform),
     injector: injector.status(),
     accessibility: process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(false) : null,
+    packaged: app.isPackaged,
+    layoutStyle: require('./src/layouts').styleFor(process.platform, process.env.OSK_LAYOUT),
+    labelPlatform: require('./src/layouts').labelPlatformFor(process.platform, process.env.OSK_LAYOUT),
     scale: { scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE },
     windows: { open: windowsOpen, platform: process.platform, demo: DEMO_WINDOWS, wayland: process.platform === 'linux' && String(process.env.XDG_SESSION_TYPE).toLowerCase() === 'wayland' },
   }));
@@ -250,8 +259,21 @@ function registerIpc() {
     await injector.shortcut('paste', process.platform);
     return true;
   });
-  ipcMain.handle('key:type', async (_e, text) => { await injector.typeText(text); });
-  ipcMain.handle('key:tap', async (_e, name) => { await injector.tapKey(name); });
+  ipcMain.handle('key:type', async (_e, text, mods, shift) => { await injector.typeText(text, mods, !!shift); });
+  ipcMain.handle('key:tap', async (_e, name, mods, shift) => {
+    name = String(name);
+    const lockOf = { NumLock: 'num', CapsLock: 'caps', ScrollLock: 'scroll' }[name];
+    if (lockOf) {
+      lockMonitor.toggle(lockOf);
+      pushLocks();
+      // macOS has no Num Lock / Scroll Lock keys to send; they are tracked inside the app only.
+      if (process.platform === 'darwin' && name !== 'CapsLock') return;
+    }
+    // With Num Lock off the keypad sends navigation keys, like a PC keyboard.
+    if (process.platform === 'darwin' && /^NumPad|^Decimal$/.test(name)) name = keypadKey(name, lockMonitor.state().num);
+    await injector.tapKey(name, mods, !!shift);
+  });
+  ipcMain.handle('locks:get', () => lockMonitor.state());
   ipcMain.handle('key:shortcut', async (_e, action) => { await injector.shortcut(action, process.platform); });
   ipcMain.handle('app:quit', () => app.quit());
 }
@@ -292,6 +314,17 @@ async function runScreenshots(dir) {
   await click('#cursor-toggle');
   await sleep(400);
   await shot('6-collapsed-again.png');
+  // Sticky modifiers: Ctrl one-shot (blue) and Cmd locked by double-tap (green).
+  const modClick = (m) => win.webContents.executeJavaScript('document.querySelector(\'[data-mod="' + m + '"]\').click()');
+  await modClick('ctrl');
+  await modClick('meta');
+  await sleep(80);
+  await modClick('meta');
+  await sleep(300);
+  await shot('20-modifiers-armed.png');
+  await modClick('ctrl');
+  await modClick('meta');
+  await sleep(200);
   await click('[data-layout="symbols"]');
   await click('[data-pwgen]');
   await win.webContents.executeJavaScript("window.OSK_UI.genPw()");
@@ -368,6 +401,7 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin' && !shotDir) systemPreferences.isTrustedAccessibilityClient(true);
   watcher = new ClipboardWatcher(() => clipboard.readText(), history, pushHistory);
   if (!shotDir) watcher.start(500);
+  lockMonitor.start(500, pushLocks);
   createWindow();
   if (process.env.OSK_DEBUG) win.webContents.on('console-message', (_e, l, m, line, src) => console.log('[renderer]', m, src + ':' + line));
   if (shotDir) win.webContents.once('did-finish-load', () => runScreenshots(path.resolve(shotDir)).catch((e) => { console.error(e); app.quit(); }));

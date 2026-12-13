@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file:; script-src file:; img-src data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file:; script-src file:; img-src 'self' data:">
   <title>On-Screen Keyboard</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -10,6 +10,11 @@
   <div id="titlebar">
     <span id="title">On-Screen Keyboard</span>
     <span id="platform-tag"></span>
+    <span id="leds" title="Num Lock, Caps Lock, Scroll Lock">
+      <span class="led" data-led="num"><i></i>Num</span>
+      <span class="led" data-led="caps"><i></i>Caps</span>
+      <span class="led" data-led="scroll"><i></i>Scroll</span>
+    </span>
     <span id="scale-controls">
       <button id="scale-down" class="tb-btn" title="Smaller (A−)">A&#8722;</button>
       <button id="scale-reset" class="tb-btn" title="Reset size">A</button>
@@ -121,6 +126,7 @@
   <div id="notice" hidden></div>
   <div id="resize-grip" title="Drag to resize"></div>
   <script src="../src/layouts.js"></script>
+  <script src="../src/modifiers.js"></script>
   <script src="../src/calculator.js"></script>
   <script src="../src/password.js"></script>
   <script src="calc.js"></script>

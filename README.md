@@ -15,6 +15,23 @@ The window never takes focus, so whatever you click here is typed into the app y
   inverted-T arrow keys, and a numeric keypad (Num, / * −, 7-9, 4-6, 1-3, 0, ., +, Enter). The window widens to the
   right when expanded and shrinks back when collapsed (◂); if it would run off the screen edge it shifts left.
   The expanded/collapsed state is remembered for the session. Hold the arrow keys and numpad digits to repeat.
+- **Modifier keys** (bottom row): Ctrl, Alt/Option and Cmd/Win/Super are *sticky*. Tap one to apply it to the next key
+  (it lights up blue), then it releases. Double-tap (within 0.4 s) locks it (green outline) until tapped again. They
+  combine with each other and with Shift, e.g. Ctrl+Shift+T, Cmd+Tab, Shift+arrow, Alt+F4. The modifiers are pressed,
+  the key is tapped, and the modifiers are released. The same modifiers apply to the keys in the right-side panel.
+- **Function-key row**: Esc and F1-F12 sit above the number row on both keyboards.
+- **Mac layout vs PC layout**: on macOS the keyboard looks like an Apple Magic Keyboard with numeric keypad: lowercase
+  labels (esc, tab, caps lock, shift, return, delete), F1-F15, bottom row fn, control, option, command, space, command,
+  option; the side panel has fn / forward delete, home, end, page up, page down and a numpad with clear, = and enter.
+  The fn keys are decorative. On Windows and Linux it looks like a PC 104-key keyboard: Esc, F1-F12, PrtSc, ScrLk, Pause;
+  Backspace, Enter, Tab, Caps Lock, Shift; bottom row Ctrl, Win/Super, Alt, Space, Alt, Win/Super, Menu, Ctrl; side panel
+  Ins/Home/PgUp, Del/End/PgDn and a numpad with Num Lock. On Linux the Super keys show Tux. Set `OSK_LAYOUT=mac|pc|win|linux`
+  to preview another platform's layout.
+- **Lock LEDs** (top right): Caps Lock on the Mac layout; Num, Caps and Scroll on the PC layout. They follow the real
+  OS state, checked every 500 ms: macOS Caps Lock via CGEventSourceFlagsState, Windows via GetKeyState, Linux/X11 via
+  the LED mask from `set q`. macOS has no real Num Lock or Scroll Lock, so on a Mac those are tracked inside the app
+  (with Num Lock off the keypad sends navigation keys, like a PC). If the OS query fails, the app's own state is used.
+  The Caps Lock key sends Caps Lock to the OS and the letter keys follow it.
 - **OS-aware shortcut buttons**: Undo, Cut, Copy, Paste, Select All. They send **Cmd** on macOS and **Ctrl** on
   Windows/Linux, and are labelled to match (⌘C vs Ctrl+C).
 - **Clipboard history** (Clipboard ▾ button): watches the system clipboard (polls every 500 ms), keeps the last
@@ -77,8 +94,35 @@ The window never takes focus, so whatever you click here is typed into the app y
 ![Window switcher sidebar (demo windows)](docs/17-window-sidebar.png)
 ![Window switcher and the cursor / numpad panel open together](docs/18-both-panels.png)
 ![Window switcher without Screen Recording permission on macOS](docs/19-window-sidebar-permission.png)
+![Mac layout with the side panel](docs/25-mac-expanded.png)
+![Sticky modifiers armed: control one-shot, command locked](docs/20-modifiers-armed.png)
+![PC layout, Windows labels](docs/21-pc-windows-qwerty.png)
+![PC layout, Linux labels with Tux on the Super keys](docs/23-pc-linux-qwerty.png)
 ![Default scale 125%](docs/13-scale-default.png)
 ![175% scale](docs/14-scale-175.png)
+
+## Install on macOS (DMG)
+
+```bashcd onscreen-keyboard
+npm install
+npm run dist        # builds dist/On-Screen-Keyboard-<version>-arm64.dmg
+```
+
+The app is **On-Screen Keyboard** (bundle id `com.razrman.onscreenkeyboard`), arm64, ad-hoc signed (no Apple
+Developer ID). macOS ties privacy permissions to the app itself, which is why an installed app is better than
+`npm start`: when started with `npm start`, macOS checks the permissions of the plain Electron bundle (or of the
+terminal / app that launched it), so allowing Terminal does not necessarily allow the keyboard.
+
+1. Open the DMG and drag **On-Screen Keyboard** to **Applications**.
+2. First launch: right-click the app, choose **Open**, then **Open** again (it is not notarized).
+3. Allow **On-Screen Keyboard** in **System Settings > Privacy & Security > Accessibility** (typing and raising windows)
+   and in **Screen & System Audio Recording** (window thumbnails). The app asks for Accessibility on first launch.
+4. Quit and reopen the app.
+
+## Credits
+
+- Tux, the Linux penguin shown on the Linux Super keys: created by Larry Ewing (lewing@isc.tamu.edu) with The GIMP.
+  Source: [Tux.svg on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tux.svg), file `renderer/assets/tux.svg`.
 
 ## Run
 
@@ -122,6 +166,8 @@ Other scripts:
   **Open System Settings** button) and the list stays empty or blank; typing and everything else still works. The
   keyboard only asks macOS for the permission through the normal capture API and never tries to get around it.
   Raising a specific window also uses the Accessibility permission above.
+- **macOS function keys**: F1-F12 may act as brightness, volume and media keys unless **System Settings > Keyboard >
+  Keyboard Shortcuts > Function Keys > "Use F1, F2, etc. keys as standard function keys"** is on (or hold fn).
 - **Linux X11 vs Wayland**: key injection uses X11 (XTest). On a native **Wayland** session it only reaches XWayland
   apps, not native Wayland windows. Use an X11/Xorg session, or run Wayland apps through XWayland, for full coverage.
   Always-on-top and no-focus behaviour also depend on the window manager (GNOME on Wayland may ignore both).

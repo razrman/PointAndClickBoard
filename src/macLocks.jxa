@@ -1,0 +1,6 @@
+// Prints the macOS Caps Lock state as 0 or 1 (CGEventSourceFlagsState, no permission needed).
+ObjC.import('CoreGraphics');
+function run() {
+  var flags = $.CGEventSourceFlagsState(0); // kCGEventSourceStateCombinedSessionState
+  return (flags & 0x10000) ? '1' : '0'; // kCGEventFlagMaskAlphaShift
+}

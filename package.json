@@ -16,12 +16,74 @@
     "switcher-test": "electron scripts/switcher-test.js"
   },
   "build": {
-    "appId": "com.localaicoding.onscreenkeyboard",
-    "productName": "OnScreenKeyboard",
-    "files": ["main.js", "preload.js", "src/**", "renderer/**", "package.json"],
-    "mac": { "category": "public.app-category.utilities", "target": ["dmg"] },
-    "win": { "target": ["nsis", "portable"] },
-    "linux": { "target": ["AppImage", "deb"], "category": "Utility" }
+    "appId": "com.razrman.onscreenkeyboard",
+    "productName": "On-Screen Keyboard",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/*.node",
+      "**/*.dylib"
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "On-Screen-Keyboard-${version}-arm64.${ext}",
+      "extendInfo": {
+        "NSScreenCaptureUsageDescription": "On-Screen Keyboard shows small thumbnails of your open windows in its window switcher so you can click one to bring it to the front.",
+        "NSAppleEventsUsageDescription": "On-Screen Keyboard asks System Events to bring the window you clicked in the window switcher to the front.",
+        "LSApplicationCategoryType": "public.app-category.utilities"
+      }
+    },
+    "dmg": {
+      "title": "On-Screen Keyboard ${version}",
+      "contents": [
+        {
+          "x": 150,
+          "y": 200,
+          "type": "file"
+        },
+        {
+          "x": 390,
+          "y": 200,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility"
+    },
+    "afterPack": "scripts/adhoc-sign.js"
   },
   "dependencies": {
     "@nut-tree-fork/nut-js": "^4.2.0"

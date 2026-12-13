@@ -226,5 +226,5 @@ test('markup: left toggle, sidebar, scroll arrows and refresh exist; CSP allows 
   const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   for (const id of ['win-toggle', 'win-panel', 'win-list', 'win-up', 'win-down', 'win-refresh', 'win-banner']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(html.indexOf('id="win-toggle"') < html.indexOf('id="left"'), 'toggle is on the left of the keyboard');
-  assert.match(html, /img-src data:/);
+  assert.match(html, /img-src 'self' data:/);
 });

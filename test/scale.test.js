@@ -31,9 +31,9 @@ test('A- / A+ step by 10% on a 10% grid and stop at the limits', () => {
 });
 
 test('base sizes per mode', () => {
-  assert.deepStrictEqual(S.baseSize({}), { width: 922, height: 372 });
-  assert.deepStrictEqual(S.baseSize({ cursor: true }), { width: 922 + 436, height: 372 });
-  assert.deepStrictEqual(S.baseSize({ history: true }), { width: 922, height: 372 + 250 });
+  assert.deepStrictEqual(S.baseSize({}), { width: 922, height: 429 });
+  assert.deepStrictEqual(S.baseSize({ cursor: true }), { width: 922 + 436, height: 429 });
+  assert.deepStrictEqual(S.baseSize({ history: true }), { width: 922, height: 429 + 250 });
   assert.deepStrictEqual(S.baseSize({ calc: 'standard', cursor: true }), { width: 922, height: 440 });
   assert.deepStrictEqual(S.baseSize({ calc: 'programmer' }), { width: 922, height: 600 });
 });
@@ -50,8 +50,8 @@ test('mode switches keep the current scale', () => {
 });
 
 test('scale from a resized window uses the limiting dimension', () => {
-  assert.strictEqual(S.scaleFromSize(922 * 1.5, 372 * 1.5, {}), 1.5);
-  assert.strictEqual(S.scaleFromSize(922 * 2, 372 * 1.2, {}), 1.2);
+  assert.strictEqual(S.scaleFromSize(922 * 1.5, 429 * 1.5, {}), 1.5);
+  assert.strictEqual(S.scaleFromSize(922 * 2, 429 * 1.2, {}), 1.2);
 });
 
 test('window is kept inside the work area', () => {

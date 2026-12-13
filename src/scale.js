@@ -13,7 +13,7 @@ const BASE = {
   WIN_W: 922, // 860 keyboard + 2 border + 30 right toggle + 30 left toggle
   SIDEBAR_W: 222, // window switcher sidebar (incl. its right border)
   CURSOR_W: 436,
-  BASE_H: 372,
+  BASE_H: 429, // includes the Esc + F1-F12 row (5 key rows + function row)
   HIST_H: 250,
   CALC_H: 440,
   CALC_PROG_H: 600,

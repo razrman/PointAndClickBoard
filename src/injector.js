@@ -2,6 +2,7 @@
 // Key injection via nut-js (works on Windows, macOS, Linux/X11). Loaded lazily so the UI and
 // unit tests still work if the native module is unavailable.
 const { shortcutFor } = require('./platform');
+const M = require('./modifiers');
 
 let nut = null;
 let loadError = null;
@@ -36,10 +37,35 @@ function enqueue(fn) {
   return run;
 }
 
-function typeText(text) {
+// Press modifier keys, run fn, release them (always, even if fn fails).
+async function withModifiers(names, fn) {
+  const keys = names.map(resolveKey);
+  if (keys.length) await nut.keyboard.pressKey(...keys);
+  try {
+    await fn();
+  } finally {
+    if (keys.length) await nut.keyboard.releaseKey(...keys.slice().reverse());
+  }
+}
+
+function cleanMods(mods) {
+  return Array.isArray(mods) ? mods.filter((m) => M.MODS.indexOf(m) >= 0) : [];
+}
+
+// mods: list of 'ctrl' | 'alt' | 'meta' held for this input; shift: also hold Shift.
+// Without modifiers the text is typed as-is. With modifiers each character is sent as its physical key
+// (so Ctrl+Shift+T works), pressing the modifiers, tapping the key and releasing them.
+function typeText(text, mods, shift) {
+  const held = cleanMods(mods);
   return enqueue(async function () {
     if (!load()) throw loadError;
-    await nut.keyboard.type(String(text));
+    text = String(text);
+    if (!held.length && !shift) { await nut.keyboard.type(text); return; }
+    for (const ch of Array.from(text)) {
+      const m = M.charToKey(ch);
+      if (!m) { await nut.keyboard.type(ch); continue; } // no physical key (e.g. euro sign): type it plainly
+      await withModifiers(M.nutNames(held, !!shift || m.shift), async () => { await nut.keyboard.type(resolveKey(m.key)); });
+    }
   });
 }
 
@@ -51,14 +77,18 @@ const SPECIAL = {
   NumPad5: 'NumPad5', NumPad6: 'NumPad6', NumPad7: 'NumPad7', NumPad8: 'NumPad8', NumPad9: 'NumPad9',
   Decimal: 'Decimal', Divide: 'Divide', Multiply: 'Multiply', Subtract: 'Subtract', Add: 'Add',
   NumEnter: 'Enter',
+  F1: 'F1', F2: 'F2', F3: 'F3', F4: 'F4', F5: 'F5', F6: 'F6', F7: 'F7', F8: 'F8', F9: 'F9', F10: 'F10', F11: 'F11', F12: 'F12',
+  Print: 'Print', ScrollLock: 'ScrollLock', Pause: 'Pause', CapsLock: 'CapsLock',
+  F13: 'F13', F14: 'F14', F15: 'F15', Menu: 'Menu', Clear: 'Clear', NumPadEqual: 'NumPadEqual',
 };
 
-function tapKey(name) {
+function tapKey(name, mods, shift) {
+  const held = cleanMods(mods);
   return enqueue(async function () {
     if (!load()) throw loadError;
     const keyName = SPECIAL[name];
     if (!keyName) throw new Error('Unsupported key: ' + name);
-    await nut.keyboard.type(resolveKey(keyName));
+    await withModifiers(M.nutNames(held, !!shift), async () => { await nut.keyboard.type(resolveKey(keyName)); });
   });
 }
 

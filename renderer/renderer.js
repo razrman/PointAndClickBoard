@@ -1,6 +1,11 @@
 'use strict';
 (function () {
   var state = { layout: 'qwerty', shift: false, caps: false, info: null };
+  var mods = window.OSK_MODS.createState(); // sticky Ctrl / Alt / Cmd-Win-Super
+  var plat = 'darwin';
+  var LAY = window.OSK_LAYOUTS.layoutsFor('pc'); // replaced once the platform is known
+  var kbStyle = 'pc';
+
   var keysEl = document.getElementById('keys');
   var noticeEl = document.getElementById('notice');
   var histPanel = document.getElementById('history-panel');
@@ -23,7 +28,7 @@
 
   function render() {
     keysEl.innerHTML = '';
-    window.OSK_LAYOUTS[state.layout].forEach(function (row) {
+    LAY[state.layout].forEach(function (row) {
       var rowEl = document.createElement('div');
       rowEl.className = 'row';
       row.forEach(function (key) {
@@ -35,7 +40,7 @@
           b.textContent = shiftActive(key) ? key.s : key.k;
           b.dataset.char = key.k;
           b.addEventListener('click', function () {
-            guard(window.osk.type(shiftActive(key) ? key.s : key.k));
+            sendChar(key);
             if (state.shift) { state.shift = false; render(); }
           });
         } else if (key.t === 'key') {
@@ -45,7 +50,38 @@
         } else if (key.t === 'space') {
           b.textContent = key.label;
           b.dataset.key = 'Space';
-          b.addEventListener('click', function () { guard(window.osk.type(' ')); });
+          b.addEventListener('click', function () { sendChar({ k: ' ', s: ' ', alpha: false }); });
+        } else if (key.t === 'mod') {
+          b.dataset.mod = key.mod;
+          var lab = window.OSK_MODS.labels(plat)[key.mod];
+          b.innerHTML = '<span class="mod-sym"></span><span class="mod-name"></span>';
+          if (lab.icon === 'penguin') {
+            // Linux Super key: Tux (Larry Ewing, see README credits).
+            var img = document.createElement('img');
+            img.src = 'assets/tux.svg';
+            img.alt = 'Tux';
+            img.draggable = false;
+            b.querySelector('.mod-sym').appendChild(img);
+            b.querySelector('.mod-sym').classList.add('penguin');
+          } else {
+            b.querySelector('.mod-sym').textContent = lab.sym;
+          }
+          b.querySelector('.mod-name').textContent = lab.name;
+          if (!lab.sym && !lab.icon) b.classList.add('nosym');
+          if (lab.icon) b.classList.add('hasicon');
+          var st = mods[key.mod];
+          if (st !== 'off') b.classList.add('on');
+          if (st === 'lock') { b.classList.add('locked'); b.title = 'Locked: tap to release'; }
+          else b.title = 'Tap: applies to the next key. Double-tap: lock.';
+          b.addEventListener('click', function () { window.OSK_MODS.tap(mods, key.mod); render(); });
+        } else if (key.t === 'fn') {
+          b.textContent = key.label;
+          b.classList.add('fn');
+          b.title = 'fn (decorative)';
+        } else if (key.t === 'gap') {
+          b = document.createElement('span');
+          b.className = 'gap';
+          b.style.flexGrow = String(key.w || 0.5);
         } else if (key.t === 'shift') {
           b.textContent = key.label;
           b.dataset.shift = '1';
@@ -55,7 +91,7 @@
           b.textContent = key.label;
           b.dataset.caps = '1';
           if (state.caps) b.classList.add('on');
-          b.addEventListener('click', function () { state.caps = !state.caps; render(); });
+          b.addEventListener('click', function () { guard(window.osk.tap('CapsLock')); });
         } else if (key.t === 'pwgen') {
           b.textContent = key.label;
           b.dataset.pwgen = '1';
@@ -71,22 +107,53 @@
     });
   }
 
+  // Modifiers currently held for the next key press.
+  function heldMods() { return window.OSK_MODS.active(mods); }
+  // Release one-shot modifiers (and the one-shot Shift) after a key was sent.
+  function afterKey() {
+    var before = heldMods().join(',');
+    window.OSK_MODS.consume(mods);
+    var shiftWas = state.shift;
+    if (state.shift) state.shift = false;
+    if (before !== heldMods().join(',') || shiftWas) render();
+  }
+  // A character key. key = {k, s, alpha}. With modifiers held, the physical key is sent with them
+  // (Shift is added when the key's shifted symbol is shown because of Shift, not because of Caps).
+  function sendChar(key) {
+    var shown = shiftActive(key) ? key.s : key.k;
+    var held = heldMods();
+    if (!held.length) { guard(window.osk.type(shown)); }
+    else {
+      var shiftForCombo = key.alpha ? state.shift : (shown !== key.k);
+      guard(window.osk.type(key.k, held, shiftForCombo));
+    }
+    afterKey();
+  }
+  function sendTap(name, held) {
+    held = held || heldMods();
+    if (!held.length && !state.shift) guard(window.osk.tap(name));
+    else guard(window.osk.tap(name, held, state.shift));
+  }
+
   // Tap a special key; hold to auto-repeat for backspace / arrows / delete.
   function bindTap(b, name) {
-    var delayT = null, repT = null, fired = false;
+    var delayT = null, repT = null, fired = false, heldAtStart = null;
     function stop() { clearTimeout(delayT); clearInterval(repT); }
     b.addEventListener('pointerdown', function () {
       fired = false;
+      heldAtStart = heldMods(); // repeats keep the modifiers that were held when the key was pressed
       if (!REPEAT[name]) return;
       delayT = setTimeout(function () {
         fired = true;
-        repT = setInterval(function () { guard(window.osk.tap(name)); }, 70);
+        repT = setInterval(function () { sendTap(name, heldAtStart); }, 70);
       }, 450);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, stop); });
     b.addEventListener('click', function () {
       if (fired) { fired = false; return; }
-      guard(window.osk.tap(name));
+      sendTap(name, heldAtStart || undefined);
+      heldAtStart = null;
+      afterKey();
     });
   }
 
@@ -150,10 +217,23 @@
 
   window.osk.info().then(function (info) {
     state.info = info;
+    plat = info.labelPlatform || (info.platform && info.platform.id === 'mac' ? 'darwin' : (info.platform && info.platform.id === 'win' ? 'win32' : 'linux'));
+    kbStyle = info.layoutStyle === 'mac' ? 'mac' : 'pc';
+    LAY = window.OSK_LAYOUTS.layoutsFor(kbStyle);
+    document.body.classList.add('kb-' + kbStyle);
+    document.body.classList.add('os-' + plat);
+    // Mac keyboards have no Num Lock / Scroll Lock LEDs: only Caps Lock is shown.
+    if (kbStyle === 'mac') {
+      document.querySelector('.led[data-led="num"]').hidden = true;
+      document.querySelector('.led[data-led="scroll"]').hidden = true;
+      document.getElementById('leds').title = 'Caps Lock';
+    }
+    buildPanel();
+    render();
     document.getElementById('platform-tag').textContent = info.platform.name + ' \u2022 ' + info.platform.modifier;
     renderShortcuts(info.shortcuts);
     if (info.accessibility === false) {
-      noticeEl.textContent = 'Keys will not type until you allow this app in System Settings > Privacy & Security > Accessibility, then restart it.';
+      noticeEl.textContent = 'Keys will not type until you allow ' + (info.packaged ? '\u201COn-Screen Keyboard\u201D' : 'the app that started the keyboard (Electron, or Terminal)') + ' in System Settings > Privacy & Security > Accessibility, then restart it.';
       noticeEl.hidden = false;
     }
     if (!info.injector.ok) notify('Key injection unavailable: ' + info.injector.error);
@@ -162,6 +242,13 @@
 
   function panelKey(key) {
     var b = document.createElement('button');
+    if (key.t === 'fn') {
+      b.className = 'key special fn';
+      b.tabIndex = -1;
+      b.textContent = key.label;
+      b.title = 'fn (decorative)';
+      return b;
+    }
     b.className = 'key special' + (/^NumPad|^Decimal$/.test(key.name) ? ' num' : '');
     b.tabIndex = -1;
     b.textContent = key.label;
@@ -191,12 +278,12 @@
     sessionStorage.setItem('osk.cursorOpen', cursorOpen ? '1' : '0');
     if (tellMain) window.osk.cursorToggle(cursorOpen);
   }
-  (function () {
-    var p = window.OSK_LAYOUTS.cursorPanel;
+  function buildPanel() {
+    var p = LAY.cursorPanel;
     fillGrid(document.getElementById('nav-cluster'), p.nav);
     fillGrid(document.getElementById('arrow-cluster'), p.arrows);
     fillGrid(document.getElementById('numpad'), p.numpad);
-  })();
+  }
   document.getElementById('cursor-toggle').addEventListener('click', function () { applyCursor(!cursorOpen, true); });
   applyCursor(cursorOpen, true); // restore this session's state (also sizes the window)
   render();
@@ -288,5 +375,18 @@
     grip.addEventListener('pointerup', end);
     grip.addEventListener('pointercancel', end);
   })();
+// ---------- lock LEDs (Num / Caps / Scroll) ----------
+(function () {
+  function applyLocks(st) {
+    if (!st) return;
+    ['num', 'caps', 'scroll'].forEach(function (k) {
+      var el = document.querySelector('.led[data-led="' + k + '"]');
+      if (el) el.classList.toggle('on', !!st[k]);
+    });
+    // Letter case follows the real Caps Lock state (the key press is sent to the OS, which toggles it).
+    if (state.caps !== !!st.caps) { state.caps = !!st.caps; render(); }
+  }
+  window.osk.onLocks(applyLocks);
+  window.osk.locksGet().then(applyLocks);
 })();
-
+})();

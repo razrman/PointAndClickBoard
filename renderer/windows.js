@@ -89,7 +89,7 @@
     var p = res.permission || {};
     var msg = '';
     if (p.needed && !p.granted) {
-      msg = 'Thumbnails need Screen Recording permission. Open System Settings > Privacy & Security > Screen & System Audio Recording, enable this app (Electron, or the terminal that started it), then restart the keyboard.';
+      msg = 'Thumbnails need Screen Recording permission. Open System Settings > Privacy & Security > Screen & System Audio Recording, enable this app (“On-Screen Keyboard” when installed, or Electron / the terminal that started it during development), then restart the keyboard.';
     } else if (res.platform === 'linux' && fetchedWayland) {
       msg = 'Wayland session: thumbnails come from the screen-share prompt and windows cannot be raised from here. Use an X11 session for the full switcher.';
     }
