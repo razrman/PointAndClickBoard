@@ -20,6 +20,7 @@
       <button id="scale-reset" class="tb-btn" title="Reset size">A</button>
       <button id="scale-up" class="tb-btn" title="Larger (A+)">A+</button>
     </span>
+    <button id="phys-toggle" class="tb-btn" title="Animate keys when the physical keyboard is used" aria-pressed="true">Keys</button>
     <button id="calc-toggle" class="tb-btn" title="Calculator">Calc</button>
     <button id="history-btn" class="tb-btn" title="Clipboard history">Clipboard &#9662;</button>
     <button id="close-btn" class="tb-btn" title="Quit">&#10005;</button>
@@ -31,6 +32,7 @@
     </div>
     <div id="history-list"></div>
   </div>
+  <div id="phys-banner" hidden><span id="phys-banner-text"></span> <button id="phys-banner-btn" class="tb-btn">Open System Settings</button></div>
   <div id="main">
     <button id="win-toggle" title="Show open windows" aria-expanded="false">&#9666;</button>
     <div id="win-panel" hidden>
@@ -82,6 +84,7 @@
         <span id="calc-mem-ind"></span>
         <span class="spacer"></span>
         <button id="calc-copy" class="tb-btn" title="Copy the result to the clipboard">Copy</button>
+        <button id="tape-toggle" class="tb-btn" title="Show / hide the paper tape" aria-pressed="true">Tape</button>
         <button id="calc-type" class="tb-btn primary" title="Type the result into the active app">Type result</button>
         <button id="calc-back" class="tb-btn" title="Back to the keyboard">ABC &#9000;</button>
       </div>
@@ -114,6 +117,18 @@
         <div id="b64-textkeys"></div>
       </div>
     </div>
+    <div id="tape" hidden>
+      <div id="tape-head">
+        <span>Paper tape</span>
+        <span class="tape-actions">
+          <button id="tape-copy" class="tb-btn" title="Copy the tape as plain text">Copy tape</button>
+          <button id="tape-clear" class="tb-btn" title="Clear the tape">Clear tape</button>
+        </span>
+      </div>
+      <button id="tape-up" class="win-scroll" title="Scroll up">&#9650;</button>
+      <div id="tape-paper"><div id="tape-list"></div></div>
+      <button id="tape-down" class="win-scroll" title="Scroll down">&#9660;</button>
+    </div>
     <button id="cursor-toggle" title="Show cursor keys and numeric keypad" aria-expanded="false">&#9656;</button>
     <div id="cursor-panel" hidden>
       <div id="nav-block">
@@ -129,9 +144,11 @@
   <script src="../src/modifiers.js"></script>
   <script src="../src/calculator.js"></script>
   <script src="../src/password.js"></script>
+  <script src="../src/tape.js"></script>
   <script src="calc.js"></script>
   <script src="renderer.js"></script>
   <script src="windows.js"></script>
+  <script src="phys.js"></script>
 </body>
 </html>
 

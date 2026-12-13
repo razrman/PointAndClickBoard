@@ -27,6 +27,8 @@ The window never takes focus, so whatever you click here is typed into the app y
   Backspace, Enter, Tab, Caps Lock, Shift; bottom row Ctrl, Win/Super, Alt, Space, Alt, Win/Super, Menu, Ctrl; side panel
   Ins/Home/PgUp, Del/End/PgDn and a numpad with Num Lock. On Linux the Super keys show Tux. Set `OSK_LAYOUT=mac|pc|win|linux`
   to preview another platform's layout.
+- **Physical-key animation**: while you type on the real keyboard, the matching on-screen keys press down and light up, and release when you let go (letters, modifiers, Shift, F-keys, arrows, numpad). Keys you click on screen get the same press effect. Keys the on-screen keyboard itself types are not animated twice. Turn it off with the **Keys** button (remembered). Privacy: the app only maps each physical key to an on-screen key to animate it; keystrokes are never logged, stored, or added to the clipboard history.
+- **Calculator paper tape**: a receipt-style paper strip beside the calculator on every tab (the Programmer tab prints the base used). Each calculation is printed with the operator in a left column, right-aligned numbers, a rule and the `=` total. It scrolls to the newest entry; scroll back with the wheel or the up/down arrows. Click a tape entry to put its result back in the display. **Copy tape** copies it as plain text, **Clear tape** empties it. The last ~500 lines are kept for the session only. The **Tape** button shows or hides it; the window widens or narrows accordingly (remembered).
 - **Lock LEDs** (top right): Caps Lock on the Mac layout; Num, Caps and Scroll on the PC layout. They follow the real
   OS state, checked every 500 ms: macOS Caps Lock via CGEventSourceFlagsState, Windows via GetKeyState, Linux/X11 via
   the LED mask from `set q`. macOS has no real Num Lock or Scroll Lock, so on a Mac those are tracked inside the app
@@ -100,6 +102,9 @@ The window never takes focus, so whatever you click here is typed into the app y
 ![PC layout, Linux labels with Tux on the Super keys](docs/23-pc-linux-qwerty.png)
 ![Default scale 125%](docs/13-scale-default.png)
 ![175% scale](docs/14-scale-175.png)
+![Physical keys held: on-screen keys highlighted](docs/26-physical-keys-animated.png)
+![Calculator paper tape](docs/27-calc-paper-tape.png)
+![Calculator paper tape, Programmer tab (base shown)](docs/29-calc-paper-tape-programmer.png)
 
 ## Install on macOS (DMG)
 
@@ -166,6 +171,7 @@ Other scripts:
   **Open System Settings** button) and the list stays empty or blank; typing and everything else still works. The
   keyboard only asks macOS for the permission through the normal capture API and never tries to get around it.
   Raising a specific window also uses the Accessibility permission above.
+- **macOS Input Monitoring (needed to animate physical keys)**: listening to the physical keyboard needs **System Settings > Privacy & Security > Input Monitoring** for the app that runs the keyboard (On-Screen Keyboard when installed from the DMG; Electron or your terminal with `npm start`). If it is not allowed, a banner with an **Open System Settings** button appears; typing with the mouse still works. The app never tries to get around the permission. On Linux this uses X11; on Wayland global key listening is not available.
 - **macOS function keys**: F1-F12 may act as brightness, volume and media keys unless **System Settings > Keyboard >
   Keyboard Shortcuts > Function Keys > "Use F1, F2, etc. keys as standard function keys"** is on (or hold fn).
 - **Linux X11 vs Wayland**: key injection uses X11 (XTest). On a native **Wayland** session it only reaches XWayland
@@ -182,7 +188,8 @@ Other scripts:
 
 - `src/windowList.js` window-switcher filtering / ordering / per-OS activation commands · `src/windowSwitcher.js` capture + activation (main process) · `src/macWindows.jxa` macOS window-owner helper · `src/demoWindows.js` synthetic windows for screenshots · `renderer/windows.js` sidebar UI
 - `main.js` window, IPC, clipboard watcher · `preload.js` bridge · `renderer/` UI
-- `src/calculator.js` calculator logic · `src/password.js` password generator · `renderer/calc.js` calculator UI
+- `src/calculator.js` calculator logic · `src/password.js` password generator · `renderer/calc.js` calculator UI · `src/tape.js` paper tape formatting
+- `src/keyCodes.js` physical keycode -> on-screen key id · `src/physKeys.js` global key hook + injected-key filter · `renderer/phys.js` key animation
 - `src/platform.js` OS/modifier mapping · `src/clipboardHistory.js` history + watcher · `src/layouts.js` key layouts ·
   `src/injector.js` nut.js wrapper
 

@@ -301,6 +301,7 @@
     pwOpen = open;
     if (!open) { pwValue = ''; pwShown = false; document.getElementById('pw-status').textContent = ''; }
     renderPw();
+    if (window.osk.pwOpen) window.osk.pwOpen(pwOpen); // shrink the window to the generator (no empty space below)
   }
   function genPw() {
     var opts = {
@@ -338,6 +339,7 @@
     panel.hidden = calcOpen || !cursorOpen;
     window.osk.calcMode(calcOpen);
     if (calcOpen) window.OSK_CALC_UI.render();
+    if (window.OSK_CALC_UI.calcVisibility) window.OSK_CALC_UI.calcVisibility();
     if (!calcOpen && pwOpen) renderPw();
   }
   document.getElementById('calc-toggle').addEventListener('click', function () { setCalc(!calcOpen); });

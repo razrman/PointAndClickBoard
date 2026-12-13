@@ -11,6 +11,10 @@
     b64in: '', b64out: '',
   };
   var lastOutput = '0';
+  var tape = new window.OSK_TAPE.Tape(window.OSK_TAPE.MAX_LINES);
+  var tapeShown = true;
+  var tapeDirty = true;
+  var POP = { ADD: '+', SUB: '\u2212', MUL: '\u00d7', DIV: '\u00f7', SHL: '<<', SHR: '>>', MOD: 'Mod' };
 
   function guard(p) { return p && p.catch && p.catch(function () {}); }
 
@@ -53,6 +57,7 @@
           var v = C.evaluate(e, { angle: st.angle });
           st.expr = e + ' =';
           st.result = C.formatNumber(v);
+          if (st.result !== 'Error') { tape.add(window.OSK_TAPE.expressionEntry(e, st.result)); tapeDirty = true; }
           st.error = st.result === 'Error';
           st.justEvaled = true;
         } catch (err) { st.result = 'Error'; st.error = true; st.justEvaled = true; }
@@ -137,8 +142,15 @@
       }
       case '=': {
         if (st.pOp) {
-          try { st.pAcc = C.bitwise(st.pOp, st.pAcc === null ? 0n : st.pAcc, pCurrent(), st.pBits); }
-          catch (e) { st.pError = e.message; }
+          var tapeA = st.pAcc === null ? 0n : st.pAcc, tapeB = pCurrent(), tapeOp = st.pOp;
+          try {
+            st.pAcc = C.bitwise(st.pOp, st.pAcc === null ? 0n : st.pAcc, pCurrent(), st.pBits);
+            if (true) {
+              var fb = function (x) { return C.formatBase(x, st.pBits, C.BASES[st.pBase]).replace(/ /g, ''); };
+              tape.add(window.OSK_TAPE.programmerEntry(fb(tapeA), POP[tapeOp] || tapeOp, fb(tapeB), fb(st.pAcc), st.pBase));
+              tapeDirty = true;
+            }
+          } catch (e) { st.pError = e.message; }
           st.pOp = null; st.pEntry = '';
         }
         break;
@@ -307,6 +319,7 @@
       lastOutput = String(lv).replace(/\u2212/g, '-');
     }
     $('calc-result').classList.toggle('small', $('calc-result').textContent.length > 28);
+    renderTape();
     if (window.osk.calcMode && !document.getElementById('calc').hidden) window.osk.calcMode(tab);
   }
 
@@ -358,8 +371,106 @@
     render();
   });
 
+
+  // ---------- paper tape ----------
+  function renderTape() {
+    var panel = $('tape');
+    var calcOpen = !document.getElementById('calc').hidden;
+    panel.hidden = !(tapeShown && calcOpen);
+    $('tape-toggle').classList.toggle('on', tapeShown);
+    $('tape-toggle').setAttribute('aria-pressed', String(tapeShown));
+    if (!tapeDirty) return;
+    tapeDirty = false;
+    var list = $('tape-list');
+    list.innerHTML = '';
+    if (!tape.entries.length) {
+      var emp = document.createElement('div');
+      emp.className = 'tape-empty';
+      emp.textContent = 'No calculations yet. Press = to add one.';
+      list.appendChild(emp);
+    }
+    tape.entries.forEach(function (entry) {
+      var block = document.createElement('div');
+      block.className = 'tape-entry';
+      block.title = 'Click to put ' + entry.recall + ' back in the display';
+      if (entry.base) {
+        var bs = document.createElement('div');
+        bs.className = 'tape-base';
+        bs.textContent = entry.base;
+        block.appendChild(bs);
+      }
+      entry.lines.forEach(function (l) {
+        var row = document.createElement('div');
+        row.className = 'tape-line';
+        var op = document.createElement('span'); op.className = 'tape-op'; op.textContent = l.op || '';
+        var tx = document.createElement('span'); tx.className = 'tape-num'; tx.textContent = l.text;
+        row.appendChild(op); row.appendChild(tx);
+        block.appendChild(row);
+      });
+      var rule = document.createElement('div'); rule.className = 'tape-rule';
+      block.appendChild(rule);
+      var tot = document.createElement('div');
+      tot.className = 'tape-line tape-total';
+      var eo = document.createElement('span'); eo.className = 'tape-op'; eo.textContent = '=';
+      var er = document.createElement('span'); er.className = 'tape-num'; er.textContent = entry.result;
+      tot.appendChild(eo); tot.appendChild(er);
+      block.appendChild(tot);
+      block.addEventListener('click', function () { recall(entry); });
+      list.appendChild(block);
+    });
+    var paper = $('tape-paper');
+    paper.scrollTop = paper.scrollHeight; // newest entry at the bottom
+  }
+
+  function recall(entry) {
+    if (entry.kind === 'prog') {
+      try {
+        var clean = String(entry.recall).replace(/\s/g, '');
+        st.pAcc = C.toWord(C.parseInBase(clean, entry.base || st.pBase), st.pBits);
+        st.pEntry = ''; st.pOp = null; st.pError = '';
+      } catch (e) { /* ignore */ }
+    } else {
+      var r = String(entry.recall);
+      st.result = r;
+      st.expr = r.replace(/^-/, '\u2212');
+      st.justEvaled = true; st.error = false;
+    }
+    render();
+  }
+
+  $('tape-toggle').addEventListener('click', function () {
+    tapeShown = !tapeShown;
+    window.osk.tapeToggle(tapeShown);
+    renderTape();
+  });
+  $('tape-clear').addEventListener('click', function () { tape.clear(); tapeDirty = true; renderTape(); });
+  $('tape-copy').addEventListener('click', function () {
+    if (tape.entries.length) window.osk.copyText(window.OSK_TAPE.toText(tape.entries));
+  });
+  (function () {
+    var paper = $('tape-paper');
+    function bind(id, dir) {
+      var b = $(id), rep = null, delay = null, held = false;
+      function step(smooth) { paper.scrollBy({ top: dir * 90, behavior: smooth ? 'smooth' : 'auto' }); }
+      function stop() { clearTimeout(delay); clearInterval(rep); }
+      b.addEventListener('pointerdown', function () {
+        held = false;
+        delay = setTimeout(function () { held = true; rep = setInterval(function () { step(false); }, 60); }, 350);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, stop); });
+      b.addEventListener('click', function () { if (held) { held = false; return; } step(true); });
+    }
+    bind('tape-up', -1);
+    bind('tape-down', 1);
+  })();
+
   window.OSK_CALC_UI = {
     render: render,
+    tape: tape,
+    recall: recall,
+    refreshTape: function () { tapeDirty = true; renderTape(); },
+    calcVisibility: function () { renderTape(); },
+    setTapeShown: function (v) { tapeShown = !!v; renderTape(); },
     setTab: function (t) { tab = t; render(); },
     demo: function (t) {
       if (t === 'standard') { st.expr = '1250 \u00d7 0.08 + 37 ='; st.result = '137'; st.justEvaled = true; st.mem = 5; st.hasMem = true; }
@@ -367,5 +478,17 @@
       if (t === 'programmer') { st.pAcc = 0xDEADBEEFn; st.pEntry = ''; st.pBase = 'HEX'; st.pBits = 32; st.b64in = 'Hello, caf\u00e9 \u2713'; st.b64out = C.base64Encode(st.b64in); }
       tab = t; render();
     },
+    // Screenshot helper: run key sequences (each ends with '=') and leave the tape filled.
+    tapeDemo: function (t, seqs) {
+      seqs.forEach(function (seq) {
+        tab = t;
+        if (t === 'programmer') { st.pAcc = null; st.pOp = null; st.pEntry = ''; seq.forEach(function (a) { pAction(a); }); }
+        else { st.expr = ''; st.justEvaled = false; seq.forEach(function (x) { if (x.a) sciAction(x.a); else inputToken(x.t); }); }
+      });
+      tapeDirty = true;
+      render();
+    },
   };
+  window.osk.info().then(function (info) { tapeShown = info.tape !== false; renderTape(); });
+
 })();

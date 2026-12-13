@@ -1,0 +1,78 @@
+'use strict';
+// Global keyboard hook (uiohook-napi) used only to animate the on-screen keys while the physical keyboard is used.
+// Privacy: key events are translated to on-screen key ids and forwarded for animation only. Nothing is logged,
+// stored, or added to any history. Mouse events from the hook are ignored.
+const { idForKeycode } = require('./keyCodes');
+
+class InjectedFilter {
+  // Tracks keys the app itself injected, so their hook events do not animate a second time.
+  constructor(windowMs) {
+    this.windowMs = windowMs || 400;
+    this.pending = []; // { id, type: 'down'|'up', until }
+  }
+  note(ids, now) {
+    const t = typeof now === 'number' ? now : Date.now();
+    for (const id of ids) {
+      this.pending.push({ id: id, type: 'down', until: t + this.windowMs });
+      this.pending.push({ id: id, type: 'up', until: t + this.windowMs });
+    }
+  }
+  // Returns true if this event should be ignored (it matches an injected key).
+  shouldIgnore(id, type, now) {
+    const t = typeof now === 'number' ? now : Date.now();
+    this.pending = this.pending.filter((p) => p.until >= t);
+    const i = this.pending.findIndex((p) => p.id === id && p.type === type);
+    if (i < 0) return false;
+    this.pending.splice(i, 1);
+    return true;
+  }
+}
+
+class PhysicalKeyWatcher {
+  // opts: { onEvent(id, down), onLockKey(name), loadHook() }
+  constructor(opts) {
+    this.opts = opts || {};
+    this.hook = null;
+    this.started = false;
+    this.error = null;
+    this.filter = new InjectedFilter(this.opts.windowMs);
+    this.enabled = true;
+  }
+
+  start() {
+    if (this.started) return true;
+    try {
+      const hook = this.opts.loadHook ? this.opts.loadHook() : require('uiohook-napi').uIOhook;
+      const handle = (down) => (e) => {
+        const id = idForKeycode(e.keycode);
+        if (!id) return;
+        const type = down ? 'down' : 'up';
+        if (this.filter.shouldIgnore(id, type, Date.now())) return;
+        if (down && this.opts.onLockKey && (id === 'caps' || id === 'key:NumLock' || id === 'key:ScrollLock')) {
+          this.opts.onLockKey(id);
+        }
+        if (this.enabled && this.opts.onEvent) this.opts.onEvent(id, down);
+      };
+      hook.on('keydown', handle(true));
+      hook.on('keyup', handle(false));
+      hook.start();
+      this.hook = hook;
+      this.started = true;
+      return true;
+    } catch (e) {
+      this.error = String(e && e.message ? e.message : e);
+      return false;
+    }
+  }
+
+  stop() {
+    if (this.hook && this.started) { try { this.hook.stop(); } catch (e) { /* ignore */ } }
+    this.started = false;
+  }
+
+  setEnabled(on) { this.enabled = !!on; }
+  noteInjected(ids) { this.filter.note(ids); }
+}
+
+module.exports = { PhysicalKeyWatcher, InjectedFilter };
+

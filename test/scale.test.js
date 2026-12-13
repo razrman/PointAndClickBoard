@@ -68,10 +68,10 @@ test('settings persist to JSON and survive a reload', () => {
   const file = path.join(dir, 'sub', 'window-settings.json');
   assert.deepStrictEqual(S.loadSettings(file), S.defaultSettings()); // missing file
   S.saveSettings(file, { scale: 1.75, x: 120, y: 340 });
-  assert.deepStrictEqual(S.loadSettings(file), { version: 1, scale: 1.75, x: 120, y: 340, windows: false });
+  assert.deepStrictEqual(S.loadSettings(file), { version: 1, scale: 1.75, x: 120, y: 340, windows: false, phys: true, tape: true });
   fs.writeFileSync(file, '{not json');
   assert.deepStrictEqual(S.loadSettings(file), S.defaultSettings()); // corrupt file
   S.saveSettings(file, { scale: 99, x: 'a', y: 3 });
-  assert.deepStrictEqual(S.loadSettings(file), { version: 1, scale: 2.5, x: null, y: null, windows: false });
+  assert.deepStrictEqual(S.loadSettings(file), { version: 1, scale: 2.5, x: null, y: null, windows: false, phys: true, tape: true });
   fs.rmSync(dir, { recursive: true, force: true });
 });

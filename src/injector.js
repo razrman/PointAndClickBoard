@@ -3,6 +3,14 @@
 // unit tests still work if the native module is unavailable.
 const { shortcutFor } = require('./platform');
 const M = require('./modifiers');
+const KC = require('./keyCodes');
+
+// Called with the on-screen key ids of every keystroke this app injects, so the physical-key
+// animation can ignore the echo of its own injected keys.
+let injectionListener = null;
+function setInjectionListener(fn) { injectionListener = fn; }
+function noteInjected(ids) { if (injectionListener && ids && ids.length) { try { injectionListener(ids); } catch (e) { /* ignore */ } } }
+const MOD_IDS = { LeftControl: 'mod:ctrl', LeftAlt: 'mod:alt', LeftSuper: 'mod:meta', LeftShift: 'shift' };
 
 let nut = null;
 let loadError = null;
@@ -60,11 +68,19 @@ function typeText(text, mods, shift) {
   return enqueue(async function () {
     if (!load()) throw loadError;
     text = String(text);
-    if (!held.length && !shift) { await nut.keyboard.type(text); return; }
+    if (!held.length && !shift) {
+      const ids = [];
+      for (const ch of Array.from(text)) ids.push(...KC.idsForChar(ch));
+      noteInjected(ids);
+      await nut.keyboard.type(text);
+      return;
+    }
     for (const ch of Array.from(text)) {
       const m = M.charToKey(ch);
-      if (!m) { await nut.keyboard.type(ch); continue; } // no physical key (e.g. euro sign): type it plainly
-      await withModifiers(M.nutNames(held, !!shift || m.shift), async () => { await nut.keyboard.type(resolveKey(m.key)); });
+      if (!m) { noteInjected(KC.idsForChar(ch)); await nut.keyboard.type(ch); continue; } // no physical key (e.g. euro sign): type it plainly
+      const names = M.nutNames(held, !!shift || m.shift);
+      noteInjected(KC.idsForChar(ch).concat(names.map((n) => MOD_IDS[n])).filter((x, i, a) => x && a.indexOf(x) === i));
+      await withModifiers(names, async () => { await nut.keyboard.type(resolveKey(m.key)); });
     }
   });
 }
@@ -88,7 +104,9 @@ function tapKey(name, mods, shift) {
     if (!load()) throw loadError;
     const keyName = SPECIAL[name];
     if (!keyName) throw new Error('Unsupported key: ' + name);
-    await withModifiers(M.nutNames(held, !!shift), async () => { await nut.keyboard.type(resolveKey(keyName)); });
+    const names = M.nutNames(held, !!shift);
+    noteInjected([KC.idForName(name)].concat(names.map((n) => MOD_IDS[n])));
+    await withModifiers(names, async () => { await nut.keyboard.type(resolveKey(keyName)); });
   });
 }
 
@@ -98,10 +116,11 @@ function shortcut(action, platform) {
     const sc = shortcutFor(action, platform);
     const mod = resolveKey(sc.modKeyName);
     const key = resolveKey(sc.keyName);
+    noteInjected([MOD_IDS[sc.modKeyName], 'char:' + sc.keyName.toLowerCase()]);
     await nut.keyboard.pressKey(mod, key);
     await nut.keyboard.releaseKey(mod, key);
   });
 }
 
-module.exports = { typeText, tapKey, shortcut, status };
+module.exports = { typeText, tapKey, shortcut, status, setInjectionListener };
 

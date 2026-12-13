@@ -11,7 +11,9 @@ const DEFAULT_SCALE = 1.25; // default key labels are larger than the original 1
 // Base (scale = 1) sizes of the window content, matching the CSS layout.
 const BASE = {
   WIN_W: 922, // 860 keyboard + 2 border + 30 right toggle + 30 left toggle
-  SIDEBAR_W: 222, // window switcher sidebar (incl. its right border)
+  SIDEBAR_W: 222,
+  TAPE_W: 250, // calculator paper tape panel
+  PW_H: 236, // password generator (keys hidden), avoids empty space below it // window switcher sidebar (incl. its right border)
   CURSOR_W: 436,
   BASE_H: 429, // includes the Esc + F1-F12 row (5 key rows + function row)
   HIST_H: 250,
@@ -32,7 +34,7 @@ function stepScale(s, dir) {
   return clampScale(Math.round(n * STEP * 100) / 100);
 }
 
-// mode: { calc: null|'standard'|'scientific'|'programmer', cursor: bool, history: bool, windows: bool }
+// mode: { calc: null|'standard'|'scientific'|'programmer', cursor: bool, history: bool, windows: bool, tape: bool, pw: bool }
 function baseSize(mode) {
   const m = mode || {};
   let w = BASE.WIN_W;
@@ -44,6 +46,8 @@ function baseSize(mode) {
     if (m.cursor) w += BASE.CURSOR_W;
   }
   if (m.windows) w += BASE.SIDEBAR_W;
+  if (m.pw && !m.calc) h = BASE.PW_H;
+  if (m.calc && m.tape) w += BASE.TAPE_W;
   if (m.history) h += BASE.HIST_H;
   return { width: w, height: h };
 }
@@ -82,13 +86,13 @@ function anchoredBounds(cur, size, anchor, wa) {
 }
 
 function defaultSettings() {
-  return { version: 1, scale: DEFAULT_SCALE, x: null, y: null, windows: false };
+  return { version: 1, scale: DEFAULT_SCALE, x: null, y: null, windows: false, phys: true, tape: true };
 }
 
 function sanitizeSettings(raw) {
   const d = defaultSettings();
   if (!raw || typeof raw !== 'object') return d;
-  const out = { version: 1, scale: clampScale(raw.scale === undefined ? d.scale : raw.scale), x: null, y: null, windows: raw.windows === true };
+  const out = { version: 1, scale: clampScale(raw.scale === undefined ? d.scale : raw.scale), x: null, y: null, windows: raw.windows === true, phys: raw.phys !== false, tape: raw.tape !== false };
   if (Number.isFinite(raw.x) && Number.isFinite(raw.y)) { out.x = Math.round(raw.x); out.y = Math.round(raw.y); }
   return out;
 }

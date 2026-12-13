@@ -9,13 +9,18 @@ const { createSwitcher } = require('./src/windowSwitcher');
 const { demoWindows } = require('./src/demoWindows');
 const { LockMonitor, keypadKey } = require('./src/locks');
 const S = require('./src/scale');
+const { PhysicalKeyWatcher } = require('./src/physKeys');
+const { execFile } = require('child_process');
 
 const PLATFORM = getPlatformInfo(process.platform);
 
 const history = new ClipboardHistory(20);
 let win = null;
 let historyOpen = false;
-let windowsOpen = false; // left window-switcher sidebar (remembered between launches)
+let windowsOpen = false;
+let physOn = true; // animate on-screen keys when the physical keyboard is used
+let tapeOpen = true; // calculator paper tape
+let pwOpen = false; // left window-switcher sidebar (remembered between launches)
 let cursorOpen = false; // remembered for the session (the app's lifetime)
 let watcher = null;
 let calcMode = null; // null = keyboard, otherwise the calc tab name (programmer needs more height)
@@ -28,7 +33,34 @@ let programmatic = false; // ignore resize events caused by our own setBounds
 let saveTimer = null;
 let gripStart = null;
 
-function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen, windows: windowsOpen }; }
+function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen, windows: windowsOpen, tape: tapeOpen, pw: pwOpen }; }
+
+// ---------- physical keyboard animation ----------
+const physWatcher = new PhysicalKeyWatcher({
+  onEvent: (id, down) => { if (win && !win.isDestroyed()) win.webContents.send('phys:key', { id: id, down: down }); },
+  onLockKey: () => {
+    // Lock LEDs update right away when a lock key is pressed on the physical keyboard.
+    setTimeout(() => { lockMonitor.refresh().then(pushLocks, () => {}); }, 60);
+  },
+});
+injector.setInjectionListener((ids) => physWatcher.noteInjected(ids));
+
+// macOS Input Monitoring permission (needed to hear the physical keyboard), checked with IOHIDCheckAccess
+// through the system swift interpreter. Returns 'granted' | 'denied' | 'unknown' | 'n/a'. Never requests or bypasses it.
+const INPUT_MON_SWIFT = 'import IOKit.hid\nprint(IOHIDCheckAccess(kIOHIDRequestTypeListenEvent).rawValue)\n';
+function inputMonitoringStatus() {
+  if (process.platform !== 'darwin') return Promise.resolve('n/a');
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = execFile('/usr/bin/swift', ['-'], { timeout: 20000 }, (err, stdout) => {
+        const v = String(stdout || '').trim().split('\n').pop();
+        resolve(err && !v ? 'unknown' : (v === '0' ? 'granted' : (v === '1' ? 'denied' : 'unknown')));
+      });
+      child.stdin.end(INPUT_MON_SWIFT);
+    } catch (e) { resolve('unknown'); }
+  });
+}
 
 const lockMonitor = new LockMonitor({ platform: process.platform, macScript: fs.readFileSync(path.join(__dirname, 'src', 'macLocks.jxa'), 'utf8') });
 const DEMO_WINDOWS = process.env.OSK_DEMO_WINDOWS === '1';
@@ -58,7 +90,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => {
     if (!win || win.isDestroyed()) return;
     const b = win.getBounds();
-    try { S.saveSettings(settingsFile, { scale: scale, x: b.x, y: b.y, windows: windowsOpen }); } catch (e) { /* ignore */ }
+    try { S.saveSettings(settingsFile, { scale: scale, x: b.x, y: b.y, windows: windowsOpen, phys: physOn, tape: tapeOpen }); } catch (e) { /* ignore */ }
   }, 400);
 }
 
@@ -182,6 +214,7 @@ function registerIpc() {
     layoutStyle: require('./src/layouts').styleFor(process.platform, process.env.OSK_LAYOUT),
     labelPlatform: require('./src/layouts').labelPlatformFor(process.platform, process.env.OSK_LAYOUT),
     scale: { scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE },
+    phys: physOn, tape: tapeOpen,
     windows: { open: windowsOpen, platform: process.platform, demo: DEMO_WINDOWS, wayland: process.platform === 'linux' && String(process.env.XDG_SESSION_TYPE).toLowerCase() === 'wayland' },
   }));
   ipcMain.handle('scale:get', () => ({ scale: scale, min: S.MIN_SCALE, max: S.MAX_SCALE }));
@@ -275,6 +308,35 @@ function registerIpc() {
   });
   ipcMain.handle('locks:get', () => lockMonitor.state());
   ipcMain.handle('key:shortcut', async (_e, action) => { await injector.shortcut(action, process.platform); });
+  ipcMain.handle('phys:status', async () => ({ enabled: physOn, running: physWatcher.started, error: physWatcher.error, inputMonitoring: await inputMonitoringStatus(), platform: process.platform }));
+  ipcMain.handle('phys:toggle', (_e, on) => {
+    physOn = !!on;
+    physWatcher.setEnabled(physOn);
+    scheduleSave();
+    return physOn;
+  });
+  ipcMain.handle('phys:openSettings', () => {
+    if (process.platform !== 'darwin') return false;
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent');
+    return true;
+  });
+  // Dev hook for screenshots: pretend these key ids are held on the physical keyboard.
+  ipcMain.handle('phys:simulate', (_e, ids, down) => {
+    if (!process.env.OSK_SCREENSHOT_DIR) return false;
+    (Array.isArray(ids) ? ids : []).forEach((id) => { if (win && !win.isDestroyed()) win.webContents.send('phys:key', { id: String(id), down: !!down }); });
+    return true;
+  });
+  ipcMain.handle('tape:toggle', (_e, open) => {
+    tapeOpen = !!open;
+    applyBounds('left');
+    scheduleSave();
+    return tapeOpen;
+  });
+  ipcMain.handle('pw:open', (_e, open) => {
+    pwOpen = !!open;
+    applyBounds('left');
+    return pwOpen;
+  });
   ipcMain.handle('app:quit', () => app.quit());
 }
 
@@ -386,6 +448,42 @@ async function runScreenshots(dir) {
   await click('#win-toggle');
   await sleep(400);
   console.log('closed again', JSON.stringify(win.getBounds()));
+
+  // Physical-key animation: pretend some keys are held on the physical keyboard (dev hook, screenshots only).
+  await win.webContents.executeJavaScript("window.osk.physSimulate(['char:a','shift','mod:meta','key:F5','key:Enter'], true)");
+  await sleep(200);
+  await shot('26-physical-keys-animated.png');
+  await win.webContents.executeJavaScript("window.osk.physSimulate(['char:a','shift','mod:meta','key:F5','key:Enter'], false)");
+  await sleep(300);
+  // Calculator paper tape with a few calculations.
+  await click('#calc-toggle');
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.tapeDemo('standard', [" +
+    "[{t:'1'},{t:'2'},{t:'5'},{t:'0'},{t:'\u00d7'},{t:'0'},{t:'.'},{t:'0'},{t:'8'},{t:'+'},{t:'3'},{t:'7'},{a:'='}]," +
+    "[{t:'4'},{t:'8'},{t:'.'},{t:'5'},{t:'\u00f7'},{t:'7'},{a:'='}]," +
+    "[{t:'9'},{t:'9'},{t:'.'},{t:'9'},{t:'5'},{t:'\u2212'},{t:'1'},{t:'2'},{t:'.'},{t:'4'},{t:'5'},{a:'='}]," +
+    "[{t:'2'},{t:'5'},{t:'0'},{t:'+'},{t:'1'},{t:'7'},{t:'.'},{t:'5'},{a:'='}]])");
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('standard')");
+  await sleep(400);
+  await shot('27-calc-paper-tape.png');
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.tapeDemo('scientific', [[{a:'sin'},{t:'3'},{t:'0'},{t:')'},{t:'+'},{a:'sqrt'},{t:'2'},{t:')'},{a:'pow'},{t:'2'},{t:'+'},{t:'5'},{a:'fact'},{a:'='}]])");
+  await sleep(300);
+  await shot('28-calc-paper-tape-scientific.png');
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.setTab('programmer'); window.OSK_CALC_UI.tapeDemo('programmer', [['d:D','d:E','d:A','d:D','ADD','d:1','d:1','='],['d:F','d:F','AND','d:3','d:C','=']])");
+  await sleep(300);
+  await shot('29-calc-paper-tape-programmer.png');
+  // Recall: click the first tape entry.
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.setTab('standard'); document.querySelectorAll('.tape-entry')[0].click()");
+  await sleep(300);
+  console.log('recall display:', await win.webContents.executeJavaScript("document.getElementById('calc-result').textContent"),
+    'tape entries:', await win.webContents.executeJavaScript("document.querySelectorAll('.tape-entry').length"));
+  await shot('30-calc-tape-recall.png');
+  await click('#tape-toggle');
+  await sleep(400);
+  console.log('tape hidden bounds', JSON.stringify(win.getBounds()));
+  await shot('31-calc-tape-hidden.png');
+  await click('#tape-toggle');
+  await sleep(300);
+  await click('#calc-toggle');
   app.quit();
 }
 
@@ -396,11 +494,14 @@ app.whenReady().then(() => {
     settings = S.loadSettings(settingsFile);
     scale = settings.scale;
     windowsOpen = settings.windows === true;
+    physOn = settings.phys !== false;
+    tapeOpen = settings.tape !== false;
   }
   registerIpc();
   if (process.platform === 'darwin' && !shotDir) systemPreferences.isTrustedAccessibilityClient(true);
   watcher = new ClipboardWatcher(() => clipboard.readText(), history, pushHistory);
   if (!shotDir) watcher.start(500);
+  if (!shotDir) physWatcher.start();
   lockMonitor.start(500, pushLocks);
   createWindow();
   if (process.env.OSK_DEBUG) win.webContents.on('console-message', (_e, l, m, line, src) => console.log('[renderer]', m, src + ':' + line));
