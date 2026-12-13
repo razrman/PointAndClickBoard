@@ -38,5 +38,8 @@ contextBridge.exposeInMainWorld('osk', {
   gripMove: (dx, dy) => ipcRenderer.send('grip:move', dx, dy),
   gripEnd: () => ipcRenderer.send('grip:end'),
   quit: () => ipcRenderer.invoke('app:quit'),
+  trafficLight: (which) => ipcRenderer.invoke('tl:action', which),
+  zoomState: () => ipcRenderer.invoke('tl:zoomState'),
+  onZoom: (cb) => ipcRenderer.on('tl:zoom', (_e, z) => cb(z)),
 });
 

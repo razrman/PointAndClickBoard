@@ -33,12 +33,12 @@ test('tray menu enables Show when hidden and Hide when visible', () => {
   assert.strictEqual(hid.find((i) => i.id === 'hide').enabled, false);
 });
 
-test('Dock menu has Show Keyboard and Hide Keyboard', () => {
+test('Dock menu has Show Keyboard, Hide Keyboard and Quit', () => {
   const calls = [];
-  const menu = P.dockMenuTemplate({ show: () => calls.push('show'), hide: () => calls.push('hide') });
-  assert.deepStrictEqual(menu.map((i) => i.label), ['Show Keyboard', 'Hide Keyboard']);
-  menu.forEach((i) => i.click());
-  assert.deepStrictEqual(calls, ['show', 'hide']);
+  const menu = P.dockMenuTemplate({ show: () => calls.push('show'), hide: () => calls.push('hide'), quit: () => calls.push('quit') });
+  assert.deepStrictEqual(menu.filter((i) => i.type !== 'separator').map((i) => i.label), ['Show Keyboard', 'Hide Keyboard', 'Quit']);
+  menu.forEach((i) => { if (i.click) i.click(); });
+  assert.deepStrictEqual(calls, ['show', 'hide', 'quit']);
 });
 
 test('tray icon files exist', () => {

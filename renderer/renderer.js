@@ -228,6 +228,7 @@
       document.querySelector('.led[data-led="scroll"]').hidden = true;
       document.getElementById('leds').title = 'Caps Lock';
     }
+    setupTrafficLights(kbStyle);
     buildPanel();
     render();
     document.getElementById('platform-tag').textContent = info.platform.name + ' \u2022 ' + info.platform.modifier;
@@ -392,3 +393,24 @@
   window.osk.locksGet().then(applyLocks);
 })();
 })();
+
+  // ---------- Mac window dots (traffic lights), upper left, Mac layout only ----------
+  function setupTrafficLights(style) {
+    var box = document.getElementById('traffic-lights');
+    if (!box || style !== 'mac') return;
+    box.hidden = false;
+    // The red dot replaces the upper-right close button on the Mac layout.
+    document.getElementById('close-btn').hidden = true;
+    var zoom = box.querySelector('.tl-zoom');
+    function setZoom(z) {
+      zoom.classList.toggle('zoomed', !!z);
+      zoom.title = z ? 'Zoom: restore the previous size' : 'Zoom: full width of the screen';
+    }
+    Array.prototype.forEach.call(box.querySelectorAll('.tl'), function (b) {
+      b.addEventListener('click', function () {
+        window.osk.trafficLight(b.dataset.tl).then(function (r) { if (r && typeof r.zoomed === 'boolean') setZoom(r.zoomed); });
+      });
+    });
+    window.osk.onZoom(setZoom);
+    window.osk.zoomState().then(function (s) { setZoom(!!(s && s.zoomed)); });
+  }

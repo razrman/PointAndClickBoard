@@ -12,6 +12,7 @@ const macCaps = require('./src/macCaps');
 const S = require('./src/scale');
 const { PhysicalKeyWatcher } = require('./src/physKeys');
 const presence = require('./src/presence');
+const TL = require('./src/trafficLights');
 const { execFile } = require('child_process');
 
 const PLATFORM = getPlatformInfo(process.platform);
@@ -164,19 +165,84 @@ function showKeyboard() {
   if (!win || win.isDestroyed()) createWindow();
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
+  win.setOpacity(1);
+  win.setIgnoreMouseEvents(false);
   win.showInactive();
   win.moveTop();
   updateTrayMenu();
 }
 
+// On this macOS version a hidden non-focusable panel can stay drawn on screen, so hiding also makes the
+// window fully transparent and click-through; showKeyboard() undoes both.
 function hideKeyboard() {
-  if (win && !win.isDestroyed()) win.hide();
+  if (win && !win.isDestroyed()) {
+    win.hide();
+    if (process.platform === 'darwin') { win.setOpacity(0); win.setIgnoreMouseEvents(true); }
+  }
   updateTrayMenu();
 }
 
 function quitApp() {
   quitting = true;
   app.quit();
+}
+
+// ---------- Mac window dots ----------
+let zoomed = false;
+let preZoom = null; // { bounds, scale } before the green dot zoomed
+
+function sendZoom() {
+  if (win && !win.isDestroyed()) win.webContents.send('tl:zoom', zoomed);
+}
+
+function applyZoom() {
+  const b = win.getBounds();
+  const wa = screen.getDisplayMatching(b).workArea;
+  const z = TL.zoomBounds(b, mode(), S.baseSize, wa);
+  scale = z.scale;
+  updateAspect();
+  setProgrammaticBounds(z.bounds);
+  sendScale();
+}
+
+function toggleZoom() {
+  if (!win || win.isDestroyed()) return zoomed;
+  if (!zoomed) {
+    preZoom = { bounds: win.getBounds(), scale: scale };
+    zoomed = true;
+    applyZoom();
+  } else {
+    zoomed = false;
+    const p = preZoom;
+    preZoom = null;
+    if (p) {
+      scale = p.scale;
+      const wa = screen.getDisplayMatching(p.bounds).workArea;
+      updateAspect();
+      setProgrammaticBounds(S.clampToWorkArea(p.bounds, wa));
+      sendScale();
+    }
+  }
+  sendZoom();
+  scheduleSave();
+  return zoomed;
+}
+
+// Yellow dot: minimize to the Dock. A non-focusable panel may refuse to minimize; then hide it instead, so the
+// dot always does something and the keyboard can be brought back from the Dock or menu-bar icon.
+function minimizeKeyboard() {
+  if (!win || win.isDestroyed()) return 'none';
+  try { win.minimize(); } catch (e) { /* fall through */ }
+  if (win.isMinimized()) return 'minimized';
+  hideKeyboard();
+  return 'hidden';
+}
+
+function trafficLight(which) {
+  if (which === 'close') { hideKeyboard(); return { action: 'hide' }; }
+  if (which === 'minimize') return { action: minimizeKeyboard() };
+  if (which === 'zoom') return { action: 'zoom', zoomed: toggleZoom() };
+  return { action: 'unknown' };
 }
 
 function presenceActions() {
@@ -220,6 +286,7 @@ function updateAspect() {
 
 function onUserResize() {
   if (!win || programmatic) return;
+  if (zoomed) { zoomed = false; preZoom = null; sendZoom(); }
   const b = win.getContentBounds();
   scale = S.scaleFromSize(b.width, b.height, mode());
   sendScale();
@@ -230,6 +297,7 @@ function onUserResize() {
 // ('left' by default; the window-switcher sidebar uses 'right' so it grows leftward).
 function applyBounds(anchor) {
   if (!win) return;
+  if (zoomed) { applyZoom(); return; } // keep the zoom (full width) when panels open or close
   const b = win.getBounds();
   const wa = screen.getDisplayMatching(b).workArea;
   const size = S.sizeForScale(scale, mode());
@@ -415,6 +483,8 @@ function registerIpc() {
     return pwOpen;
   });
   ipcMain.handle('app:quit', () => quitApp());
+  ipcMain.handle('tl:action', (_e, which) => trafficLight(String(which)));
+  ipcMain.handle('tl:zoomState', () => ({ zoomed: zoomed }));
 }
 
 async function runScreenshots(dir) {

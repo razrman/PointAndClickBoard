@@ -243,3 +243,17 @@ body.kb-mac .key.mod .mod-name { text-transform: lowercase; }
 .tape-total { font-weight: 700; }
 #tape-toggle.on { background: #2f6fed; border-color: #4d86f5; color: #fff; }
 
+
+/* Mac window dots (traffic lights), upper left, Mac layout only. They are buttons (no-drag) so clicks reach
+   them; the rest of the title bar stays draggable. */
+#traffic-lights { display: flex; align-items: center; gap: 8px; flex: none; margin-right: 4px; -webkit-app-region: no-drag; }
+#traffic-lights[hidden] { display: none; }
+.tl { width: 12px; height: 12px; border-radius: 50%; border: 0.5px solid rgba(0,0,0,0.25); padding: 0; display: flex;
+  align-items: center; justify-content: center; line-height: 1; color: rgba(0,0,0,0.6); -webkit-app-region: no-drag; }
+.tl span { font-size: 9px; font-weight: 700; opacity: 0; pointer-events: none; }
+.tl-close { background: #FF5F57; }
+.tl-min { background: #FEBC2E; }
+.tl-zoom { background: #28C840; }
+.tl-zoom span { font-size: 6px; letter-spacing: -1px; }
+#traffic-lights:hover .tl span { opacity: 1; }
+.tl:active { filter: brightness(0.8); }

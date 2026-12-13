@@ -82,10 +82,22 @@ The window never takes focus, so whatever you click here is typed into the app y
   (larger key labels than the original design). Size, scale and position are saved to `window-settings.json` in the
   app's user-data folder and restored on the next launch. Switching modes (expand panel, Calc, Programmer, clipboard
   history) keeps the current scale.
-- Drag the title bar to move the window; ✕ quits.
+- Drag the title bar to move the window; ✕ quits (Windows and Linux layouts; on the Mac layout the red dot replaces it).
+- **Mac window dots** (1.1.4, Mac layout only, upper left): three dots in the macOS colours, drawn by the app so they
+  are never greyed out. Hovering over them shows the usual glyphs.
+  - **Red** hides the keyboard. The app keeps running and the Dock icon or menu-bar icon (or **Show Keyboard**) brings
+    it back. **Quit** is in the menu-bar menu and, since 1.1.4, in the Dock icon's right-click menu.
+  - **Yellow** tries to minimize the window to the Dock. The non-focusable panel does not minimize on macOS, so it
+    hides the keyboard instead; the Dock or menu-bar icon brings it back.
+  - **Green** zooms: the keyboard grows, keeping its proportions, until it fills the work area's width or height,
+    whichever comes first (on a wide display the height is the limit, so it may not reach the full width). A second
+    click restores the previous size and position. It does not use macOS full screen.
+  - On this macOS version a hidden panel can stay drawn on screen, so hiding also makes the window transparent and
+    click-through until it is shown again.
+  - The Windows and Linux layouts are unchanged and keep their ✕ button.
 - **Dock, taskbar and menu-bar icon** (1.1.3): the app shows its icon in the macOS Dock, where it can be pinned
   with right-click > Options > **Keep in Dock**. Clicking the Dock icon shows the keyboard and brings it to the front
-  without giving it key focus, and the Dock icon's right-click menu has **Show Keyboard** and **Hide Keyboard**.
+  without giving it key focus, and the Dock icon's right-click menu has **Show Keyboard**, **Hide Keyboard** and **Quit**.
   There is also a menu-bar icon on macOS (a keyboard template image that follows light and dark menu bars) and a
   tray icon on Windows and Linux, with **Show Keyboard**, **Hide Keyboard** and **Quit**. On Windows and Linux the
   app has a taskbar entry with the app icon, which can be pinned. **Hide Keyboard** only hides the window; the app
@@ -267,5 +279,5 @@ Other scripts:
 - `src/keyCodes.js` physical keycode -> on-screen key id · `src/physKeys.js` global key hook + injected-key filter · `renderer/phys.js` key animation
 - `src/platform.js` OS/modifier mapping · `src/clipboardHistory.js` history + watcher · `src/layouts.js` key layouts ·
   `src/injector.js` nut.js wrapper
-- `src/presence.js` Dock / taskbar / tray menu definitions and tray icon choice · `renderer/assets/trayTemplate*.png` macOS menu-bar template icon · `renderer/assets/tray*.png` Windows/Linux tray icon
+- `src/trafficLights.js` Mac window dots: layout check and zoom bounds · `src/presence.js` Dock / taskbar / tray menu definitions and tray icon choice · `renderer/assets/trayTemplate*.png` macOS menu-bar template icon · `renderer/assets/tray*.png` Windows/Linux tray icon
 

@@ -30,6 +30,8 @@ function dockMenuTemplate(actions) {
   return [
     { id: 'show', label: 'Show Keyboard', click: a.show },
     { id: 'hide', label: 'Hide Keyboard', click: a.hide },
+    { type: 'separator' },
+    { id: 'quit', label: 'Quit', click: a.quit },
   ];
 }
 
