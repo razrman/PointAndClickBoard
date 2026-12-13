@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file:; script-src file:">
+  <title>On-Screen Keyboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="titlebar">
+    <span id="title">On-Screen Keyboard</span>
+    <span id="platform-tag"></span>
+    <button id="history-btn" class="tb-btn" title="Clipboard history">Clipboard &#9662;</button>
+    <button id="close-btn" class="tb-btn" title="Quit">&#10005;</button>
+  </div>
+  <div id="history-panel" hidden>
+    <div id="history-head">
+      <span>Clipboard history (last 20)</span>
+      <button id="history-clear" class="tb-btn">Clear history</button>
+    </div>
+    <div id="history-list"></div>
+  </div>
+  <div id="shortcuts"></div>
+  <div id="keys"></div>
+  <div id="notice" hidden></div>
+  <script src="../src/layouts.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
+

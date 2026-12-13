@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1b1c21; color: #e8e8ee; font: 14px -apple-system, "Segoe UI", Ubuntu, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
+body { display: flex; flex-direction: column; border: 1px solid #3a3c46; }
+button { font: inherit; color: inherit; cursor: pointer; }
+#titlebar { -webkit-app-region: drag; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px; background: #25262d; flex: none; }
+#title { font-weight: 600; flex: 1; }
+#platform-tag { font-size: 12px; color: #9aa0b4; }
+.tb-btn { -webkit-app-region: no-drag; background: #34363f; border: 1px solid #484b57; border-radius: 6px; padding: 3px 10px; }
+.tb-btn:hover { background: #41444f; }
+#close-btn:hover { background: #a33; }
+#history-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #202127; border-bottom: 1px solid #3a3c46; }
+#history-panel[hidden] { display: none; }
+#history-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; color: #9aa0b4; font-size: 12px; }
+#history-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.h-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; }
+.h-row:nth-child(odd) { background: #26272f; }
+.h-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.h-len { color: #777c90; font-size: 11px; }
+.h-paste { background: #2f6fed; border: 0; border-radius: 6px; padding: 4px 12px; font-weight: 600; }
+.h-paste:hover { background: #4b86ff; }
+.h-del { background: transparent; border: 0; color: #888; padding: 2px 6px; }
+.h-del:hover { color: #f66; }
+.h-empty { color: #777c90; padding: 18px; text-align: center; }
+#shortcuts { display: flex; gap: 6px; padding: 6px 8px 2px; flex: none; }
+.sc { flex: 1; background: #2c3a5e; border: 1px solid #3d4f80; border-radius: 6px; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.sc:hover { background: #38497a; }
+.sc b { font-size: 14px; }
+.sc small { color: #aab4d8; font-size: 11px; }
+#keys { padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 5px; flex: none; }
+.row { display: flex; gap: 5px; height: 52px; }
+.key { flex: 1 1 0; min-width: 0; background: #3a3d48; border: 1px solid #50535f; border-bottom-width: 2px; border-radius: 7px; font-size: 18px; padding: 0; }
+.key:hover { background: #484b59; }
+.key:active, .key.pressed { background: #5b6fc9; }
+.key.special { background: #2b2d36; font-size: 14px; }
+.key.special:hover { background: #383a46; }
+.key.on { background: #2f6fed; border-color: #5b90ff; color: #fff; }
+.key.toggle { background: #4a3a63; }
+#notice { position: fixed; top: 34px; left: 0; right: 0; z-index: 10; background: #6b2a2a; color: #fff; padding: 4px 10px; font-size: 12px; }
+
