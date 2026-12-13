@@ -46,7 +46,11 @@ function typeText(text) {
 const SPECIAL = {
   Backspace: 'Backspace', Enter: 'Enter', Tab: 'Tab', Space: 'Space', Escape: 'Escape',
   Left: 'Left', Right: 'Right', Up: 'Up', Down: 'Down', Home: 'Home', End: 'End',
-  Delete: 'Delete', PageUp: 'PageUp', PageDown: 'PageDown',
+  Delete: 'Delete', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', NumLock: 'NumLock',
+  NumPad0: 'NumPad0', NumPad1: 'NumPad1', NumPad2: 'NumPad2', NumPad3: 'NumPad3', NumPad4: 'NumPad4',
+  NumPad5: 'NumPad5', NumPad6: 'NumPad6', NumPad7: 'NumPad7', NumPad8: 'NumPad8', NumPad9: 'NumPad9',
+  Decimal: 'Decimal', Divide: 'Divide', Multiply: 'Multiply', Subtract: 'Subtract', Add: 'Add',
+  NumEnter: 'Enter',
 };
 
 function tapKey(name) {

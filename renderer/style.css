@@ -37,3 +37,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .key.toggle { background: #4a3a63; }
 #notice { position: fixed; top: 34px; left: 0; right: 0; z-index: 10; background: #6b2a2a; color: #fff; padding: 4px 10px; font-size: 12px; }
 
+#main { display: flex; flex: none; align-items: stretch; }
+#left { width: 860px; flex: none; display: flex; flex-direction: column; }
+#cursor-toggle { flex: none; width: 26px; margin: 6px 4px 8px 0; background: #2b2d36; border: 1px solid #484b57; border-radius: 6px; font-size: 16px; padding: 0; color: #c9ccda; }
+#cursor-toggle:hover { background: #3d4f80; color: #fff; }
+#cursor-toggle[aria-expanded="true"] { background: #3d4f80; }
+#cursor-panel { flex: none; display: flex; gap: 14px; padding: 6px 10px 8px 6px; border-left: 1px solid #3a3c46; }
+#cursor-panel[hidden] { display: none; }
+#nav-block { width: 168px; display: flex; flex-direction: column; justify-content: space-between; }
+#nav-cluster, #arrow-cluster { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 52px; gap: 5px; }
+#numpad { width: 236px; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, 52px); gap: 5px; }
+#cursor-panel .key { font-size: 16px; }
+#cursor-panel .key.special { font-size: 13px; }
+#cursor-panel .key.num { background: #3a3d48; font-size: 18px; }

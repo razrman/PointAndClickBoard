@@ -20,8 +20,20 @@
     </div>
     <div id="history-list"></div>
   </div>
-  <div id="shortcuts"></div>
-  <div id="keys"></div>
+  <div id="main">
+    <div id="left">
+      <div id="shortcuts"></div>
+      <div id="keys"></div>
+    </div>
+    <button id="cursor-toggle" title="Show cursor keys and numeric keypad" aria-expanded="false">&#9656;</button>
+    <div id="cursor-panel" hidden>
+      <div id="nav-block">
+        <div id="nav-cluster" class="grid"></div>
+        <div id="arrow-cluster" class="grid"></div>
+      </div>
+      <div id="numpad" class="grid"></div>
+    </div>
+  </div>
   <div id="notice" hidden></div>
   <script src="../src/layouts.js"></script>
   <script src="renderer.js"></script>

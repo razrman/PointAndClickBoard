@@ -5,7 +5,10 @@
   var noticeEl = document.getElementById('notice');
   var histPanel = document.getElementById('history-panel');
   var histList = document.getElementById('history-list');
-  var REPEAT = { Backspace: 1, Left: 1, Right: 1, Up: 1, Down: 1, Delete: 1 };
+  var REPEAT = { Backspace: 1, Left: 1, Right: 1, Up: 1, Down: 1, Delete: 1,
+    NumPad0: 1, NumPad1: 1, NumPad2: 1, NumPad3: 1, NumPad4: 1, NumPad5: 1, NumPad6: 1, NumPad7: 1, NumPad8: 1, NumPad9: 1 };
+  // Expanded/collapsed state of the right-side panel, remembered for the session.
+  var cursorOpen = sessionStorage.getItem('osk.cursorOpen') === '1';
 
   function notify(msg) {
     noticeEl.textContent = msg;
@@ -151,6 +154,46 @@
     if (!info.injector.ok) notify('Key injection unavailable: ' + info.injector.error);
   });
   window.osk.historyGet().then(renderHistory);
+
+  function panelKey(key) {
+    var b = document.createElement('button');
+    b.className = 'key special' + (/^NumPad|^Decimal$/.test(key.name) ? ' num' : '');
+    b.tabIndex = -1;
+    b.textContent = key.label;
+    b.dataset.key = key.name;
+    if (key.rs) b.style.gridRow = 'span ' + key.rs;
+    if (key.cs) b.style.gridColumn = 'span ' + key.cs;
+    bindTap(b, key.name);
+    return b;
+  }
+  function fillGrid(el, rows) {
+    el.innerHTML = '';
+    rows.forEach(function (row) {
+      row.forEach(function (key) {
+        if (!key) { el.appendChild(document.createElement('span')); return; }
+        el.appendChild(panelKey(key));
+      });
+    });
+  }
+  function applyCursor(open, tellMain) {
+    cursorOpen = !!open;
+    var panel = document.getElementById('cursor-panel');
+    var btn = document.getElementById('cursor-toggle');
+    panel.hidden = !cursorOpen;
+    btn.innerHTML = cursorOpen ? '&#9666;' : '&#9656;';
+    btn.setAttribute('aria-expanded', String(cursorOpen));
+    btn.title = cursorOpen ? 'Hide cursor keys and numeric keypad' : 'Show cursor keys and numeric keypad';
+    sessionStorage.setItem('osk.cursorOpen', cursorOpen ? '1' : '0');
+    if (tellMain) window.osk.cursorToggle(cursorOpen);
+  }
+  (function () {
+    var p = window.OSK_LAYOUTS.cursorPanel;
+    fillGrid(document.getElementById('nav-cluster'), p.nav);
+    fillGrid(document.getElementById('arrow-cluster'), p.arrows);
+    fillGrid(document.getElementById('numpad'), p.numpad);
+  })();
+  document.getElementById('cursor-toggle').addEventListener('click', function () { applyCursor(!cursorOpen, true); });
+  applyCursor(cursorOpen, true); // restore this session's state (also sizes the window)
   render();
 })();
 

@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('osk', {
   historyRemove: (id) => ipcRenderer.invoke('history:remove', id),
   historyPaste: (id) => ipcRenderer.invoke('history:paste', id),
   onHistory: (cb) => ipcRenderer.on('history:update', (_e, list) => cb(list)),
+  cursorToggle: (open) => ipcRenderer.invoke('cursor:toggle', open),
   quit: () => ipcRenderer.invoke('app:quit'),
 });
 

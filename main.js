@@ -7,13 +7,15 @@ const { ClipboardHistory, ClipboardWatcher } = require('./src/clipboardHistory')
 const injector = require('./src/injector');
 
 const PLATFORM = getPlatformInfo(process.platform);
-const WIN_W = 860;
+const WIN_W = 892; // 860 keyboard + right-edge expand strip + borders
+const CURSOR_W = 436; // right-side panel: navigation cluster, arrows, numeric keypad
 const BASE_H = 372;
 const HIST_H = 250;
 
 const history = new ClipboardHistory(20);
 let win = null;
 let historyOpen = false;
+let cursorOpen = false; // remembered for the session (the app's lifetime)
 let watcher = null;
 
 function pushHistory() {
@@ -53,19 +55,35 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
+function currentWidth() { return WIN_W + (cursorOpen ? CURSOR_W : 0); }
+
+// Resize keeping the left edge and the bottom edge anchored, staying inside the display.
+function applyBounds() {
+  if (!win) return;
+  const b = win.getBounds();
+  const wa = screen.getDisplayMatching(b).workArea;
+  const w = currentWidth();
+  const bottom = b.y + b.height;
+  let h = historyOpen ? BASE_H + HIST_H : BASE_H;
+  let y = bottom - h;
+  if (y < wa.y) { y = wa.y; h = Math.min(h, bottom - wa.y); }
+  let x = b.x;
+  if (x + w > wa.x + wa.width) x = wa.x + wa.width - w;
+  if (x < wa.x) x = wa.x;
+  win.setBounds({ x: x, y: y, width: w, height: h });
+}
+
 function setHistoryOpen(open) {
   if (!win || open === historyOpen) return;
   historyOpen = open;
-  const b = win.getBounds();
-  const wa = screen.getDisplayMatching(b).workArea;
-  if (open) {
-    let y = b.y - HIST_H;
-    let h = BASE_H + HIST_H;
-    if (y < wa.y) { y = wa.y; h = b.y + b.height - wa.y; }
-    win.setBounds({ x: b.x, y: y, width: WIN_W, height: h });
-  } else {
-    win.setBounds({ x: b.x, y: b.y + b.height - BASE_H, width: WIN_W, height: BASE_H });
-  }
+  applyBounds();
+}
+
+function setCursorOpen(open) {
+  if (!win || open === cursorOpen) return cursorOpen;
+  cursorOpen = open;
+  applyBounds();
+  return cursorOpen;
 }
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -78,6 +96,7 @@ function registerIpc() {
     // macOS only: key injection needs the Accessibility permission (null = not applicable).
     accessibility: process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(false) : null,
   }));
+  ipcMain.handle('cursor:toggle', (_e, open) => setCursorOpen(!!open));
   ipcMain.handle('history:get', () => history.list(70));
   ipcMain.handle('history:toggle', (_e, open) => { setHistoryOpen(!!open); return historyOpen; });
   ipcMain.handle('history:clear', () => { history.clear(); pushHistory(); });
@@ -124,6 +143,19 @@ async function runScreenshots(dir) {
   await click('#history-btn');
   await sleep(600);
   await shot('3-history-dropdown.png');
+  await click('#history-btn');
+  await sleep(400);
+  await click('#cursor-toggle');
+  await sleep(400);
+  console.log('expanded bounds', JSON.stringify(win.getBounds()));
+  await shot('4-cursor-numpad-expanded.png');
+  await click('[data-layout="symbols"]');
+  await shot('5-symbols-expanded.png');
+  await click('[data-layout="qwerty"]');
+  await click('#cursor-toggle');
+  await sleep(400);
+  console.log('collapsed bounds', JSON.stringify(win.getBounds()));
+  await shot('6-collapsed-again.png');
   app.quit();
 }
 

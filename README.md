@@ -7,9 +7,14 @@ The window never takes focus, so whatever you click here is typed into the app y
 
 ## Features
 
-- **Two keyboards**: QWERTY with a number row (Shift, Caps, Tab, Backspace, Enter, Space, arrows, Esc) and a
-  **symbols** keyboard (punctuation, currency, ©®™°±×÷, Del/Home/End and arrows). Toggle with the purple
-  `#+=` / `ABC 123` key. Shift is one-shot (click it, then a letter); Caps is sticky. Hold Backspace/arrows to repeat.
+- **Two keyboards**: QWERTY with a number row (Shift, Caps, Tab, Backspace, Enter, Space, Esc) and a
+  **symbols** keyboard (punctuation, currency, ©®™°±×÷, Tab, Space, Esc). Toggle with the purple
+  `#+=` / `ABC 123` key. Shift is one-shot (click it, then a letter); Caps is sticky. Hold Backspace to repeat.
+- **Cursor keys and numeric keypad** (the ▸ button on the right edge, works in both layouts): expands a panel to the
+  right, like the right side of a full-size keyboard: the navigation cluster (Ins, Home, PgUp / Del, End, PgDn),
+  inverted-T arrow keys, and a numeric keypad (Num, / * −, 7-9, 4-6, 1-3, 0, ., +, Enter). The window widens to the
+  right when expanded and shrinks back when collapsed (◂); if it would run off the screen edge it shifts left.
+  The expanded/collapsed state is remembered for the session. Hold the arrow keys and numpad digits to repeat.
 - **OS-aware shortcut buttons**: Undo, Cut, Copy, Paste, Select All. They send **Cmd** on macOS and **Ctrl** on
   Windows/Linux, and are labelled to match (⌘C vs Ctrl+C).
 - **Clipboard history** (Clipboard ▾ button): watches the system clipboard (polls every 500 ms), keeps the last
@@ -23,6 +28,7 @@ The window never takes focus, so whatever you click here is typed into the app y
 ![QWERTY](docs/1-qwerty.png)
 ![Symbols](docs/2-symbols.png)
 ![Clipboard history](docs/3-history-dropdown.png)
+![Cursor keys and numeric keypad expanded](docs/4-cursor-numpad-expanded.png)
 
 ## Run
 
@@ -39,7 +45,7 @@ Other scripts:
 | Script | What it does |
 | --- | --- |
 | `npm test` | Unit tests (platform/modifier mapping, clipboard history, layouts) |
-| `npm run screenshots` | Launches the app and saves PNGs of each layout and the history dropdown to `./screenshots` |
+| `npm run screenshots` | Launches the app and saves PNGs of each layout, the history dropdown and the expanded cursor/numpad panel to `./screenshots` |
 | `npm run inject-test` | macOS only: types into TextEdit through the injector and reads it back (needs Accessibility) |
 | `npm run dist` | Package for the current OS with electron-builder (output in `dist/`) |
 | `npm run dist:mac` / `dist:win` / `dist:linux` | Package for one target (build on that OS) |

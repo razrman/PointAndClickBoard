@@ -27,9 +27,7 @@
     [
       { t: 'layout', to: 'symbols', label: '#+=', w: 2, cls: 'special toggle' },
       special('Escape', 'Esc', 1.2),
-      { t: 'space', label: 'Space', w: 6 },
-      special('Left', '\u2190', 1), special('Right', '\u2192', 1),
-      special('Up', '\u2191', 1), special('Down', '\u2193', 1),
+      { t: 'space', label: 'Space', w: 10 },
     ],
   ];
 
@@ -41,13 +39,34 @@
     [
       { t: 'layout', to: 'qwerty', label: 'ABC 123', w: 1.8, cls: 'special toggle' },
       special('Tab', 'Tab', 1.2),
-      { t: 'space', label: 'Space', w: 4 },
-      special('Delete', 'Del', 1.1), special('Home', 'Home', 1.1), special('End', 'End', 1.1),
-      special('Left', '\u2190', 1), special('Right', '\u2192', 1), special('Up', '\u2191', 1), special('Down', '\u2193', 1),
+      { t: 'space', label: 'Space', w: 8 },
+      special('Escape', 'Esc', 1.2),
     ],
   ];
 
-  var LAYOUTS = { qwerty: qwerty, symbols: symbols };
+
+  // Right-side expansion panel, like the right side of a full-size keyboard.
+  // Navigation cluster (3x2), inverted-T arrows, and a numeric keypad.
+  // Grid cells: {name,label} or {name,label,rs:rowSpan} / {cs:colSpan}; null = empty cell.
+  var cursorPanel = {
+    nav: [
+      [special('Insert', 'Ins'), special('Home', 'Home'), special('PageUp', 'PgUp')],
+      [special('Delete', 'Del'), special('End', 'End'), special('PageDown', 'PgDn')],
+    ],
+    arrows: [
+      [null, special('Up', '\u2191'), null],
+      [special('Left', '\u2190'), special('Down', '\u2193'), special('Right', '\u2192')],
+    ],
+    numpad: [
+      [special('NumLock', 'Num'), special('Divide', '/'), special('Multiply', '*'), special('Subtract', '\u2212')],
+      [special('NumPad7', '7'), special('NumPad8', '8'), special('NumPad9', '9'), Object.assign(special('Add', '+'), { rs: 2 })],
+      [special('NumPad4', '4'), special('NumPad5', '5'), special('NumPad6', '6')],
+      [special('NumPad1', '1'), special('NumPad2', '2'), special('NumPad3', '3'), Object.assign(special('NumEnter', 'Enter'), { rs: 2 })],
+      [Object.assign(special('NumPad0', '0'), { cs: 2 }), special('Decimal', '.')],
+    ],
+  };
+
+  var LAYOUTS = { qwerty: qwerty, symbols: symbols, cursorPanel: cursorPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = LAYOUTS;
   else window.OSK_LAYOUTS = LAYOUTS;
 })();
