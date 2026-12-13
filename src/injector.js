@@ -60,15 +60,25 @@ function cleanMods(mods) {
   return Array.isArray(mods) ? mods.filter((m) => M.MODS.indexOf(m) >= 0) : [];
 }
 
+// On Windows and Linux nut-js types an upper-case letter as Shift+key, and an OS Caps Lock that is on turns that
+// into a lower-case letter. The renderer already sends the finally wanted case (Caps and Shift resolved), so
+// with the OS Caps Lock on, flip the case of ASCII letters to land on the wanted one.
+function applyCapsLock(text, capsOn) {
+  text = String(text);
+  if (!capsOn) return text;
+  return text.replace(/[A-Za-z]/g, function (c) { return c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase(); });
+}
+
 // mods: list of 'ctrl' | 'alt' | 'meta' held for this input; shift: also hold Shift.
 // Without modifiers the text is typed as-is. With modifiers each character is sent as its physical key
 // (so Ctrl+Shift+T works), pressing the modifiers, tapping the key and releasing them.
-function typeText(text, mods, shift) {
+function typeText(text, mods, shift, caps) {
   const held = cleanMods(mods);
   return enqueue(async function () {
     if (!load()) throw loadError;
     text = String(text);
     if (!held.length && !shift) {
+      text = applyCapsLock(text, caps);
       const ids = [];
       for (const ch of Array.from(text)) ids.push(...KC.idsForChar(ch));
       noteInjected(ids);
@@ -122,5 +132,5 @@ function shortcut(action, platform) {
   });
 }
 
-module.exports = { typeText, tapKey, shortcut, status, setInjectionListener };
+module.exports = { typeText, tapKey, shortcut, status, setInjectionListener, applyCapsLock };
 

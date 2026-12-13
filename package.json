@@ -1,6 +1,6 @@
 {
   "name": "onscreen-keyboard",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "Cross-platform on-screen keyboard (Windows, macOS, Linux) with OS-aware shortcuts and a clipboard history",
   "main": "main.js",
   "license": "MIT",

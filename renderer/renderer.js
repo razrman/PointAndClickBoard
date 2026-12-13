@@ -461,9 +461,8 @@
 
   gear.addEventListener('click', function () {
     var r = gear.getBoundingClientRect();
-    // getBoundingClientRect is in CSS px; the native menu wants window px, scaled by the CSS zoom.
-    var z = parseFloat(document.documentElement.style.zoom) || 1;
-    window.osk.gearMenu({ x: (r.left) * z, y: (r.bottom + 2) * z });
+    // With CSS zoom on <html> this Chromium already returns the rect in window px, which is what the native menu wants.
+    window.osk.gearMenu({ x: r.left, y: r.bottom + 2 });
   });
   modeBtn.addEventListener('click', function () { window.osk.modeToggle().then(applyMode); });
   aboutBtn.addEventListener('click', function () { window.osk.aboutOpen(); });

@@ -138,10 +138,17 @@ function scheduleSave() {
   }, 400);
 }
 
-function setProgrammaticBounds(b) {
+let programmaticTimer = null;
+// Resize events caused by our own setBounds/setAspectRatio can arrive late on Windows, so keep ignoring them for
+// a moment; otherwise they are mistaken for the user resizing and overwrite the scale.
+function markProgrammatic() {
   programmatic = true;
+  clearTimeout(programmaticTimer);
+  programmaticTimer = setTimeout(() => { programmatic = false; }, 400);
+}
+function setProgrammaticBounds(b) {
+  markProgrammatic();
   win.setBounds(b);
-  setTimeout(() => { programmatic = false; }, 150);
 }
 
 function createWindow() {
@@ -325,6 +332,7 @@ function setupDock() {
 function updateAspect() {
   // Keep resizes proportional to the current mode's layout.
   if (!win || process.platform === 'linux') return;
+  markProgrammatic();
   if (zoomed) { try { win.setAspectRatio(0); } catch (e) { /* not supported */ } return; } // zoom is not proportional
   const b = S.baseSize(mode());
   try { win.setAspectRatio(b.width / b.height); } catch (e) { /* not supported */ }
@@ -471,7 +479,11 @@ function registerIpc() {
     await injector.shortcut('paste', process.platform);
     return true;
   });
-  ipcMain.handle('key:type', async (_e, text, mods, shift) => { await injector.typeText(text, mods, !!shift); });
+  ipcMain.handle('key:type', async (_e, text, mods, shift) => {
+    // Windows/Linux: an OS Caps Lock that is on flips the case of the letters the injector types (see applyCapsLock).
+    const osCaps = process.platform !== 'darwin' && !!(lockMonitor.state() || {}).caps;
+    await injector.typeText(text, mods, !!shift, osCaps);
+  });
   ipcMain.handle('key:tap', async (_e, name, mods, shift) => {
     name = String(name);
     const lockOf = { NumLock: 'num', CapsLock: 'caps', ScrollLock: 'scroll' }[name];
