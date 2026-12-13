@@ -17,6 +17,9 @@ let win = null;
 let historyOpen = false;
 let cursorOpen = false; // remembered for the session (the app's lifetime)
 let watcher = null;
+let calcMode = null; // null = keyboard, otherwise the calc tab name (programmer needs more height)
+const CALC_H = 440;
+const CALC_PROG_H = 600;
 
 function pushHistory() {
   if (win && !win.isDestroyed()) win.webContents.send('history:update', history.list(70));
@@ -55,7 +58,8 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
-function currentWidth() { return WIN_W + (cursorOpen ? CURSOR_W : 0); }
+function currentWidth() { return WIN_W + (cursorOpen && !calcMode ? CURSOR_W : 0); }
+function baseHeight() { return calcMode ? (calcMode === 'programmer' ? CALC_PROG_H : CALC_H) : BASE_H; }
 
 // Resize keeping the left edge and the bottom edge anchored, staying inside the display.
 function applyBounds() {
@@ -64,7 +68,7 @@ function applyBounds() {
   const wa = screen.getDisplayMatching(b).workArea;
   const w = currentWidth();
   const bottom = b.y + b.height;
-  let h = historyOpen ? BASE_H + HIST_H : BASE_H;
+  let h = baseHeight() + (historyOpen ? HIST_H : 0);
   let y = bottom - h;
   if (y < wa.y) { y = wa.y; h = Math.min(h, bottom - wa.y); }
   let x = b.x;
@@ -97,6 +101,29 @@ function registerIpc() {
     accessibility: process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(false) : null,
   }));
   ipcMain.handle('cursor:toggle', (_e, open) => setCursorOpen(!!open));
+  ipcMain.handle('calc:mode', (_e, on) => {
+    calcMode = on ? (typeof on === 'string' ? on : 'standard') : null;
+    applyBounds();
+  });
+  ipcMain.handle('clip:copy', (_e, text) => {
+    text = String(text == null ? '' : text);
+    if (!text) return false;
+    clipboard.writeText(text);
+    if (watcher) watcher.noteWritten(text);
+    history.add(text);
+    pushHistory();
+    return true;
+  });
+  ipcMain.handle('clip:read', () => clipboard.readText());
+  ipcMain.handle('pw:save', (_e, pw) => {
+    // Never log the password.
+    if (typeof pw !== 'string' || !pw) return false;
+    clipboard.writeText(pw);
+    if (watcher) watcher.noteWritten(pw);
+    history.add(pw, { secret: true });
+    pushHistory();
+    return true;
+  });
   ipcMain.handle('history:get', () => history.list(70));
   ipcMain.handle('history:toggle', (_e, open) => { setHistoryOpen(!!open); return historyOpen; });
   ipcMain.handle('history:clear', () => { history.clear(); pushHistory(); });
@@ -156,6 +183,28 @@ async function runScreenshots(dir) {
   await sleep(400);
   console.log('collapsed bounds', JSON.stringify(win.getBounds()));
   await shot('6-collapsed-again.png');
+  await click('[data-layout="symbols"]');
+  await click('[data-pwgen]');
+  await win.webContents.executeJavaScript("window.OSK_UI.genPw()");
+  await sleep(400);
+  await shot('7-password-generator.png');
+  await click('#history-btn');
+  await sleep(600);
+  await shot('8-password-in-history.png');
+  await click('#history-btn');
+  await win.webContents.executeJavaScript("window.OSK_UI.openPw(false)");
+  await click('[data-layout="qwerty"]');
+  await click('#calc-toggle');
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('standard')");
+  await sleep(400);
+  console.log('calc bounds', JSON.stringify(win.getBounds()));
+  await shot('9-calc-standard.png');
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('scientific')");
+  await shot('10-calc-scientific.png');
+  await win.webContents.executeJavaScript("window.OSK_CALC_UI.demo('programmer')");
+  await sleep(400);
+  console.log('prog bounds', JSON.stringify(win.getBounds()));
+  await shot('11-calc-programmer.png');
   app.quit();
 }
 

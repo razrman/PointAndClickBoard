@@ -10,6 +10,7 @@
   <div id="titlebar">
     <span id="title">On-Screen Keyboard</span>
     <span id="platform-tag"></span>
+    <button id="calc-toggle" class="tb-btn" title="Calculator">Calc</button>
     <button id="history-btn" class="tb-btn" title="Clipboard history">Clipboard &#9662;</button>
     <button id="close-btn" class="tb-btn" title="Quit">&#10005;</button>
   </div>
@@ -24,6 +25,67 @@
     <div id="left">
       <div id="shortcuts"></div>
       <div id="keys"></div>
+      <div id="pw" hidden>
+        <div class="pw-row">
+          <button id="pw-back" class="tb-btn">&#8592; Symbols</button>
+          <div id="pw-out" class="pw-out"></div>
+          <button id="pw-eye" class="tb-btn" title="Show / hide">&#128065;</button>
+          <button id="pw-gen" class="pw-big">Generate</button>
+        </div>
+        <div class="pw-row pw-opts">
+          <label>Length <b id="pw-len-val">18</b></label>
+          <input id="pw-len" type="range" min="8" max="64" value="18">
+          <label><input type="checkbox" id="pw-upper" checked disabled> A-Z</label>
+          <label><input type="checkbox" id="pw-lower" checked disabled> a-z</label>
+          <label><input type="checkbox" id="pw-digits" checked disabled> 0-9</label>
+          <label title="Shell-safe symbols: _ - . , + = @ % :"><input type="checkbox" id="pw-symbols" checked> Symbols (_-.,+=@%:)</label>
+          <label title="Adds quotes, backslash, $, &amp; and other shell-special characters"><input type="checkbox" id="pw-full"> Full symbols</label>
+          <label><input type="checkbox" id="pw-look"> Exclude look-alikes (0O1lI)</label>
+        </div>
+        <div class="pw-status" id="pw-status"></div>
+      </div>
+    </div>
+    <div id="calc" hidden>
+      <div id="calc-top">
+        <div id="calc-tabs">
+          <button class="calc-tab" data-tab="standard">Standard</button>
+          <button class="calc-tab" data-tab="scientific">Scientific</button>
+          <button class="calc-tab" data-tab="programmer">Programmer</button>
+        </div>
+        <span id="calc-mem-ind"></span>
+        <span class="spacer"></span>
+        <button id="calc-copy" class="tb-btn" title="Copy the result to the clipboard">Copy</button>
+        <button id="calc-type" class="tb-btn primary" title="Type the result into the active app">Type result</button>
+        <button id="calc-back" class="tb-btn" title="Back to the keyboard">ABC &#9000;</button>
+      </div>
+      <div id="calc-display">
+        <div id="calc-expr"></div>
+        <div id="calc-result">0</div>
+      </div>
+      <div id="calc-bases" hidden></div>
+      <div id="calc-keys"></div>
+      <div id="calc-b64" hidden>
+        <div class="b64-row">
+          <span class="b64-label">Text / Base64</span>
+          <div id="b64-input" class="b64-field" data-placeholder="Tap here, then type with the keys below or Paste"></div>
+          <button class="ck" data-b64="paste">Paste</button>
+          <button class="ck" data-b64="encode">Encode</button>
+          <button class="ck" data-b64="decode">Decode</button>
+          <button class="ck" data-b64="clear">Clear</button>
+        </div>
+        <div class="b64-row">
+          <span class="b64-label">Output</span>
+          <div id="b64-output" class="b64-field out"></div>
+          <button class="ck" data-b64="usecopy">Copy</button>
+          <button class="ck" data-b64="usetype">Type</button>
+        </div>
+        <div class="b64-row">
+          <span class="b64-label">Value bytes</span>
+          <div id="b64-word" class="b64-field out"></div>
+          <span id="b64-wordinfo" class="b64-label"></span>
+        </div>
+        <div id="b64-textkeys"></div>
+      </div>
     </div>
     <button id="cursor-toggle" title="Show cursor keys and numeric keypad" aria-expanded="false">&#9656;</button>
     <div id="cursor-panel" hidden>
@@ -36,6 +98,9 @@
   </div>
   <div id="notice" hidden></div>
   <script src="../src/layouts.js"></script>
+  <script src="../src/calculator.js"></script>
+  <script src="../src/password.js"></script>
+  <script src="calc.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

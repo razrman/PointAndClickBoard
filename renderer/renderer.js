@@ -56,6 +56,10 @@
           b.dataset.caps = '1';
           if (state.caps) b.classList.add('on');
           b.addEventListener('click', function () { state.caps = !state.caps; render(); });
+        } else if (key.t === 'pwgen') {
+          b.textContent = key.label;
+          b.dataset.pwgen = '1';
+          b.addEventListener('click', function () { openPw(true); });
         } else if (key.t === 'layout') {
           b.textContent = key.label;
           b.dataset.layout = key.to;
@@ -116,7 +120,8 @@
       row.className = 'h-row';
       var t = document.createElement('span');
       t.className = 'h-text';
-      t.textContent = item.preview;
+      t.textContent = item.secret ? '\u{1F512} ' + '\u2022'.repeat(Math.min(item.length, 24)) : item.preview;
+      if (item.secret) t.title = 'Generated password (hidden)';
       var len = document.createElement('span');
       len.className = 'h-len';
       len.textContent = item.length + ' ch';
@@ -195,5 +200,61 @@
   document.getElementById('cursor-toggle').addEventListener('click', function () { applyCursor(!cursorOpen, true); });
   applyCursor(cursorOpen, true); // restore this session's state (also sizes the window)
   render();
+
+  // ---------- password generator (symbols layout) ----------
+  var pwOpen = false, pwValue = '', pwShown = false;
+  var pwEl = document.getElementById('pw');
+  function renderPw() {
+    var out = document.getElementById('pw-out');
+    out.textContent = !pwValue ? '' : (pwShown ? pwValue : window.OSK_PW.mask(pwValue));
+    pwEl.hidden = !pwOpen;
+    keysEl.classList.toggle('pwmode', pwOpen);
+  }
+  function openPw(open) {
+    pwOpen = open;
+    if (!open) { pwValue = ''; pwShown = false; document.getElementById('pw-status').textContent = ''; }
+    renderPw();
+  }
+  function genPw() {
+    var opts = {
+      length: parseInt(document.getElementById('pw-len').value, 10),
+      symbols: document.getElementById('pw-symbols').checked,
+      fullSymbols: document.getElementById('pw-full').checked,
+      excludeLookalikes: document.getElementById('pw-look').checked,
+    };
+    var status = document.getElementById('pw-status');
+    try { pwValue = window.OSK_PW.generatePassword(opts); }
+    catch (e) { pwValue = ''; status.textContent = e.message; renderPw(); return; }
+    pwShown = false;
+    renderPw();
+    window.osk.savePassword(pwValue).then(function () {
+      status.textContent = '\u{1F512} Copied to the clipboard and added to Clipboard history (masked).';
+    });
+  }
+  document.getElementById('pw-gen').addEventListener('click', genPw);
+  document.getElementById('pw-back').addEventListener('click', function () { openPw(false); });
+  document.getElementById('pw-eye').addEventListener('click', function () { pwShown = !pwShown; renderPw(); });
+  document.getElementById('pw-len').addEventListener('input', function () {
+    document.getElementById('pw-len-val').textContent = this.value;
+  });
+
+  // ---------- calculator mode ----------
+  var calcOpen = false;
+  function setCalc(open) {
+    calcOpen = open;
+    document.getElementById('calc').hidden = !calcOpen;
+    document.getElementById('left').hidden = calcOpen;
+    document.getElementById('calc-toggle').classList.toggle('on', calcOpen);
+    // The cursor/numpad panel is hidden in Calc mode and restored afterwards.
+    document.getElementById('cursor-toggle').hidden = calcOpen;
+    var panel = document.getElementById('cursor-panel');
+    panel.hidden = calcOpen || !cursorOpen;
+    window.osk.calcMode(calcOpen);
+    if (calcOpen) window.OSK_CALC_UI.render();
+    if (!calcOpen && pwOpen) renderPw();
+  }
+  document.getElementById('calc-toggle').addEventListener('click', function () { setCalc(!calcOpen); });
+  document.getElementById('calc-back').addEventListener('click', function () { setCalc(false); });
+  window.OSK_UI = { setCalc: setCalc, openPw: openPw, genPw: genPw, revealPw: function () { pwShown = true; renderPw(); } };
 })();
 

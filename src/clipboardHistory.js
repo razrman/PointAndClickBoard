@@ -9,15 +9,21 @@ class ClipboardHistory {
   }
 
   // Returns true if the list changed. Empty / whitespace-only text is ignored.
-  add(text) {
+  // opts.secret marks generated passwords: shown masked with a lock in the dropdown.
+  add(text, opts) {
     if (typeof text !== 'string' || text.trim() === '') return false;
+    const secret = !!(opts && opts.secret);
     const idx = this._items.findIndex((i) => i.text === text);
-    if (idx === 0) return false;
+    if (idx === 0) {
+      if (secret && !this._items[0].secret) { this._items[0].secret = true; return true; }
+      return false;
+    }
     let item;
     if (idx > 0) {
       item = this._items.splice(idx, 1)[0];
+      if (secret) item.secret = true;
     } else {
-      item = { id: this._nextId++, text: text };
+      item = { id: this._nextId++, text: text, secret: secret };
     }
     this._items.unshift(item);
     if (this._items.length > this.max) this._items.length = this.max;
@@ -44,7 +50,7 @@ class ClipboardHistory {
 
   // Display-ready entries (full text kept separately in main process).
   list(previewLen) {
-    return this._items.map((i) => ({ id: i.id, preview: preview(i.text, previewLen), length: i.text.length }));
+    return this._items.map((i) => ({ id: i.id, preview: i.secret ? '' : preview(i.text, previewLen), length: i.text.length, secret: !!i.secret }));
   }
 }
 

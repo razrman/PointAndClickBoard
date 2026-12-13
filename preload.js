@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld('osk', {
   historyPaste: (id) => ipcRenderer.invoke('history:paste', id),
   onHistory: (cb) => ipcRenderer.on('history:update', (_e, list) => cb(list)),
   cursorToggle: (open) => ipcRenderer.invoke('cursor:toggle', open),
+  copyText: (text) => ipcRenderer.invoke('clip:copy', text),
+  readClipboard: () => ipcRenderer.invoke('clip:read'),
+  savePassword: (pw) => ipcRenderer.invoke('pw:save', pw),
+  calcMode: (on) => ipcRenderer.invoke('calc:mode', on),
   quit: () => ipcRenderer.invoke('app:quit'),
 });
 

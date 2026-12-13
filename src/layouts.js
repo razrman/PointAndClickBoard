@@ -39,7 +39,8 @@
     [
       { t: 'layout', to: 'qwerty', label: 'ABC 123', w: 1.8, cls: 'special toggle' },
       special('Tab', 'Tab', 1.2),
-      { t: 'space', label: 'Space', w: 8 },
+      { t: 'space', label: 'Space', w: 6 },
+      { t: 'pwgen', label: '\u{1F511} Gen Password', w: 2.4, cls: 'special toggle' },
       special('Escape', 'Esc', 1.2),
     ],
   ];
