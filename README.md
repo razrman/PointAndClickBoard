@@ -142,7 +142,7 @@ The **▾ Text editor** bar along the bottom edge of the keyboard works like the
 
 In the editor, the shortcut row (**Undo, Cut, Copy, Paste, Select All**) and the Cmd/Ctrl combinations (A, C, X, V, Z) work on the editor's text. Arrow keys, Home/End and Page Up/Down move the caret (add Shift to select), Return starts a new line, and a clipboard-history **Paste** inserts that entry into the editor. Click in the text to place the caret, drag to select, and double-click to select a word.
 
-**Word suggestions.** The row above the editor offers up to 24 words. Tap one to finish the word you are typing, or replace it, and add a space. Use **◀ ▶** (or scroll sideways) to page through more. After a space, it suggests the next word. Suggestions are capitalized at the start of a sentence.
+**Word suggestions.** While you are typing a word, the row above the editor offers at most 5 words, and usually only 1 to 3 when the context is clear. Tap one to finish the word you are typing, or replace it, and add a space. Words are ranked mainly by how often they follow the previous word in the bundled books, backed off to plain word frequency, with grammar and agreement as smaller adjustments, so common articles and small words can appear when they are likely (for example *the* in *walked to t*). Candidates that score well below the best one are left out, and the word exactly as typed is never offered. After a space, the row shows next-word suggestions only when a word often follows the previous word, for example *the* and *be* after *Walked to *; at most 3 are shown, with a stricter cut-off. The row stays empty (it keeps its height) in an empty editor, at the start of a line, and after a space when no word is a strong follower. While you type a word that is not in the dictionary, up to 2 sound-alike fixes (marked with ≈) can appear, for example *phone* for *fone*. Suggestions are capitalized at the start of a sentence. When suggestions show, the first one starts highlighted and marked with a small ↵ hint. **Tab** (the on-screen Tab key or the physical one) moves the highlight to the next word, cycling around, and Shift+Tab moves it back. **Enter** uses the highlighted word, just as if you tapped it, so Enter alone takes the first word. Typing a letter carries on with the word and moves the highlight back to the first one. Press **Esc** (the on-screen esc key or the physical one) to clear the suggestion row; after that, or whenever the row is empty, Tab inserts a real tab and Enter starts a new line as usual. the suggestions come back when you type the next letter. While a Send is running, Esc cancels the Send instead.
 
 Ranking is fully offline, with no network calls, and uses the sentence so far, not just the letters typed:
 
@@ -204,28 +204,45 @@ On the Mac layout, three dots sit at the upper left, in the usual macOS colours.
 
 ![Zoomed to the full width and bottom third of a 3440-wide display](docs/guide-zoom.png)
 
+## PC window buttons
+
+On the Windows and Linux (PC) layout, the top bar has **– □ ✕** at the right, in the usual Windows order:
+
+- **–** minimizes the keyboard to the taskbar, the same way the Mac yellow dot does.
+- **□** maximizes: the keyboard spans the full width of the screen, docked at the bottom, one third of the screen high, the same as the Mac green dot. Click it again to restore the previous size.
+- **✕** quits.
+
+The **gear** is on the left, right after the app name. There is no ⓘ button on the PC layout; **About** is in the gear menu. The Mac title bar is unchanged.
+
+![PC title bar](docs/osk-121-pc-titlebar.png)
+
 ## Gear menu
 
 The **gear** button in the top bar opens the full menu on every OS:
 
+Since 1.2.1 the menu is grouped, with short submenus and no items that a top-bar button already does:
+
 - **Show / Hide Keyboard**
-- **Active Mode** (switch between Active and Typing mode)
 - **Layout**: Letters (ABC) or Symbols (#+=)
-- **Panels**: Cursor Keys and Numeric Keypad, Window Switcher Sidebar, Clipboard History, Text Editor (bottom)
-- **Calculator**: off, Standard, Scientific, Programmer, and Paper Tape
-- **Zoom (full width, bottom third)**, **Bigger**, **Smaller**, **Reset Size**
-- **On-Screen Keyboard Help**, **About On-Screen Keyboard**, **Quit**
+- **Panels**: Window Switcher (Left), Cursor Keys and Keypad (Right), Text Editor (Bottom). Checkmarks show which are open.
+- **Tools**: Keyboard (Calculator Off), Calculator: Standard, Calculator: Scientific, Calculator: Programmer, and Paper Tape
+- **Zoom (Full Width, Bottom Third)**
+- **Help**, **About**
+- **Quit**
+
+Things left out because the top bar already has them: Active/Typing mode (the **Typing / Active** button, or the menu-bar/tray menu), Clipboard history (the **Clipboard** button), and Bigger, Smaller and Reset Size (the **A−**, **A** and **A+** buttons). The password generator is on the symbols layout, as before.
+
+![The gear menu](docs/osk-121-gear-menu.png)
 
 The macOS menu bar (shown in Active mode) has only the standard menus: the app menu (**About On-Screen Keyboard**, Hide, Hide Others, Show All, Quit), **Edit** (Undo, Redo, Cut, Copy, Paste, Select All) and **Help** (Help and the GitHub link).
 
-![The gear menu](docs/guide-gear-menu.png)
 
 ## Typing mode and Active mode
 
 - **Typing mode** (default at launch): the keyboard never takes focus, so its keys type into the app you were using.
 - **Active mode**: the keyboard becomes focusable and comes to the front. On macOS its menu bar appears, and you can type into the keyboard's own fields, such as the calculator or the password generator.
 
-Switch with the **Typing / Active** button in the top bar, the gear menu, or the menu-bar/tray icon menu. Opening the [built-in text editor](#built-in-text-editor) switches to Active mode by itself, and closing it puts back the previous mode. Active mode shows an orange outline and an orange **Active** button. Switching back to Typing mode returns focus to the app that was in front.
+Switch with the **Typing / Active** button in the top bar or the menu-bar/tray icon menu. Opening the [built-in text editor](#built-in-text-editor) switches to Active mode by itself, and closing it puts back the previous mode. Active mode shows an orange outline and an orange **Active** button. Switching back to Typing mode returns focus to the app that was in front.
 
 ![Active mode](docs/guide-active.png)
 

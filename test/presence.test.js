@@ -38,14 +38,27 @@ test('Dock menu has only one Show/Hide toggle (macOS adds Quit)', () => {
   assert.deepStrictEqual(calls, ['hide', 'show']);
 });
 
-test('gear menu is the full menu', () => {
-  const labels = P.gearMenuTemplate({}, { visible: true, calc: null }).map((i) => i.label).filter(Boolean);
-  for (const l of ['Hide Keyboard', 'Layout', 'Panels', 'Calculator', 'Zoom (full width, bottom third)', 'On-Screen Keyboard Help', 'About On-Screen Keyboard', 'Quit']) {
-    assert.ok(labels.includes(l), l);
+test('gear menu is grouped: Hide, Layout, Panels, Tools, Zoom, Help, About, Quit', () => {
+  const tpl = P.gearMenuTemplate({}, { visible: true, calc: null });
+  const shape = tpl.map((i) => (i.type === 'separator' ? '---' : i.label));
+  assert.deepStrictEqual(shape, ['Hide Keyboard', '---', 'Layout', 'Panels', 'Tools', '---', 'Zoom (Full Width, Bottom Third)', '---', 'Help', 'About', '---', 'Quit']);
+  const panels = tpl.find((i) => i.label === 'Panels').submenu.map((i) => i.label);
+  assert.deepStrictEqual(panels, ['Window Switcher (Left)', 'Cursor Keys and Keypad (Right)', 'Text Editor (Bottom)']);
+  const tools = tpl.find((i) => i.label === 'Tools').submenu;
+  assert.deepStrictEqual(tools.map((i) => i.label).filter(Boolean), ['Keyboard (Calculator Off)', 'Calculator: Standard', 'Calculator: Scientific', 'Calculator: Programmer', 'Paper Tape']);
+  assert.strictEqual(tools[0].checked, true);
+  assert.strictEqual(P.gearMenuTemplate({}, { visible: false })[0].label, 'Show Keyboard');
+});
+
+test('gear menu leaves out items that a title-bar button already does', () => {
+  const all = [];
+  const walk = (items) => items.forEach((i) => { if (i.label) all.push(i.label); if (i.submenu) walk(i.submenu); });
+  walk(P.gearMenuTemplate({}, {}));
+  for (const dup of ['Active Mode', 'Clipboard History', 'Bigger', 'Smaller', 'Reset Size']) {
+    assert.ok(!all.some((l) => l.startsWith(dup)), dup);
   }
-  assert.ok(labels.some((l) => l.startsWith('Active Mode')));
-  const calc = P.gearMenuTemplate({}, {}).find((i) => i.label === 'Calculator').submenu.map((i) => i.label);
-  assert.deepStrictEqual(calc.filter(Boolean), ['Keyboard (calculator off)', 'Standard', 'Scientific', 'Programmer', 'Paper Tape']);
+  // one level of submenus only
+  for (const i of P.gearMenuTemplate({}, {})) for (const c of i.submenu || []) assert.ok(!c.submenu, 'no deep nesting');
 });
 
 test('macOS app menu bar has only the app, Edit and Help menus', () => {

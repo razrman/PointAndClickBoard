@@ -808,6 +808,37 @@ async function runEditorDemo(dir) {
     await sleep(200);
     note('sugs:The two dogs barked f', await sugs());
     await shot('osk-120-1-suggestions.png');
+    if (process.env.OSK_EDITOR_DEMO_TAB === '1') {
+      // Tab / Enter verification.
+      note('highlight start', await js("Array.prototype.map.call(document.querySelectorAll(\".ed-sug\"), function (b) { var h = b.querySelector(\".ed-tabhint\"); return (b.classList.contains(\"first\") ? \"*\" : \"\") + b.dataset.word + (h ? h.textContent : \"\"); }).join(\" \")"));
+      await js("window.OSK_EDITOR.tap('Tab', [], false)");
+      await sleep(200);
+      note('highlight after Tab', await js("Array.prototype.map.call(document.querySelectorAll(\".ed-sug\"), function (b) { var h = b.querySelector(\".ed-tabhint\"); return (b.classList.contains(\"first\") ? \"*\" : \"\") + b.dataset.word + (h ? h.textContent : \"\"); }).join(\" \")"));
+      note('text after Tab', (await edState()).text);
+      await shot('osk-121-tab-highlight.png');
+      await js("window.OSK_EDITOR.tap('Tab', [], false)");
+      await sleep(150);
+      await js("window.OSK_EDITOR.tap('Enter', [], false)");
+      await sleep(200);
+      note('text after Tab Tab Enter', (await edState()).text);
+      await typeKeys('to ');
+      await sleep(200);
+      note('sugs:after to<space>', await sugs());
+      await js("window.OSK_EDITOR.tap('Enter', [], false)");
+      await sleep(200);
+      note('text after Enter next-word', (await edState()).text);
+      await js("window.OSK_EDITOR.tap('Escape', [], false)");
+      await sleep(200);
+      note('sugs after Esc', await sugs());
+      await js("window.OSK_EDITOR.tap('Tab', [], false)");
+      await sleep(150);
+      await js("window.OSK_EDITOR.tap('Enter', [], false)");
+      await sleep(200);
+      note('after Esc: Tab then Enter', JSON.stringify((await edState()).text));
+      await js('window.OSK_EDITOR.setText(\"\")');
+      await sleep(200);
+      note('sugs empty editor', await sugs());
+    }
     note('picked ferociously', await pick('ferociously'));
     await typeKeys('at the mailman.\nMy fone');
     await sleep(200);
@@ -897,7 +928,14 @@ async function setActiveMode(on) {
     win.focus();
   } else {
     // Back to Typing mode: give focus back to the app that was in front, where possible.
-    if (process.platform === 'darwin') { try { app.hide(); } catch (e) { /* ignore */ } }
+    // Hiding the whole app also hides the keyboard window (and showInactive does not bring it back), so the keyboard
+    // vanished during and after Send and Stop could not be clicked. Activating the previous app returns focus
+    // and leaves the keyboard on screen.
+    if (process.platform === 'darwin') {
+      const back = prevFront;
+      if (back) await frontApp.restore(back);
+      // No remembered app: leave the keyboard where it is rather than hiding it.
+    }
     win.showInactive();
     win.moveTop();
     if (process.platform === 'darwin') { win.setOpacity(1); win.setIgnoreMouseEvents(false); }

@@ -113,7 +113,7 @@ a{color:#0a58ca}</style></head><body><main>
 <figure><img alt="The built-in editor with word suggestions" src="osk-120-1-suggestions.png"></figure>
 <p><strong>Where keys go.</strong> Opening the editor switches the keyboard to <strong>Active mode</strong> (orange outline and <strong>Active</strong> button) and sends the on-screen keys into the editor. Because Active mode can take focus, typing on the physical keyboard goes into the editor too. Closing the editor puts back the mode you were in before, so if you were in Typing mode, focus returns to the app you were using. The rule is simple: keys go to the editor while it is open in Active mode, and to the other app in Typing mode. The line under the editor always says which (<strong>Keys → editor (Active mode)</strong> or <strong>Typing mode: keys go to the app</strong>). Tap the text to switch back to typing into the editor. While the calculator is open, the editor is hidden and keys work as usual.</p>
 <p>In the editor, the shortcut row (<strong>Undo, Cut, Copy, Paste, Select All</strong>) and the Cmd/Ctrl combinations (A, C, X, V, Z) work on the editor's text. Arrow keys, Home/End and Page Up/Down move the caret (add Shift to select), Return starts a new line, and a clipboard-history <strong>Paste</strong> inserts that entry into the editor. Click in the text to place the caret, drag to select, and double-click to select a word.</p>
-<p><strong>Word suggestions.</strong> The row above the editor offers up to 24 words. Tap one to finish the word you are typing, or replace it, and add a space. Use <strong>◀ ▶</strong> (or scroll sideways) to page through more. After a space, it suggests the next word. Suggestions are capitalized at the start of a sentence.</p>
+<p><strong>Word suggestions.</strong> While you are typing a word, the row above the editor offers at most 5 words, and usually only 1 to 3 when the context is clear. Tap one to finish the word you are typing, or replace it, and add a space. Words are ranked mainly by how often they follow the previous word in the bundled books, backed off to plain word frequency, with grammar and agreement as smaller adjustments, so common articles and small words can appear when they are likely (for example <em>the</em> in <em>walked to t</em>). Candidates that score well below the best one are left out, and the word exactly as typed is never offered. After a space, the row shows next-word suggestions only when a word often follows the previous word, for example <em>the</em> and <em>be</em> after <em>Walked to </em>; at most 3 are shown, with a stricter cut-off. The row stays empty (it keeps its height) in an empty editor, at the start of a line, and after a space when no word is a strong follower. While you type a word that is not in the dictionary, up to 2 sound-alike fixes (marked with ≈) can appear, for example <em>phone</em> for <em>fone</em>. Suggestions are capitalized at the start of a sentence. When suggestions show, the first one starts highlighted and marked with a small ↵ hint. <strong>Tab</strong> (the on-screen Tab key or the physical one) moves the highlight to the next word, cycling around, and Shift+Tab moves it back. <strong>Enter</strong> uses the highlighted word, just as if you tapped it, so Enter alone takes the first word. Typing a letter carries on with the word and moves the highlight back to the first one. Press <strong>Esc</strong> (the on-screen esc key or the physical one) to clear the suggestion row; after that, or whenever the row is empty, Tab inserts a real tab and Enter starts a new line as usual. the suggestions come back when you type the next letter. While a Send is running, Esc cancels the Send instead.</p>
 <p>Ranking is fully offline, with no network calls, and uses the sentence so far, not just the letters typed:</p>
 <ul>
 <li><strong>Word frequency</strong> from a word list and counts from public-domain books.</li>
@@ -158,25 +158,36 @@ a{color:#0a58ca}</style></head><body><main>
 <li><strong>Green</strong> zooms: the keyboard spans the <strong>full width</strong> of the current display's work area and is docked at the <strong>bottom</strong>, with a height of <strong>one third</strong> of the work area. The keys stretch horizontally to fill the width. A second click restores the previous size and position. The <strong>Zoom</strong> item in the gear menu does the same. It does not use macOS full screen.</li>
 </ul>
 <figure><img alt="Zoomed to the full width and bottom third of a 3440-wide display" src="guide-zoom.png"></figure>
+<h2 id="pc-window-buttons">PC window buttons</h2>
+<p>On the Windows and Linux (PC) layout, the top bar has <strong>– □ ✕</strong> at the right, in the usual Windows order:</p>
+<ul>
+<li><strong>–</strong> minimizes the keyboard to the taskbar, the same way the Mac yellow dot does.</li>
+<li><strong>□</strong> maximizes: the keyboard spans the full width of the screen, docked at the bottom, one third of the screen high, the same as the Mac green dot. Click it again to restore the previous size.</li>
+<li><strong>✕</strong> quits.</li>
+</ul>
+<p>The <strong>gear</strong> is on the left, right after the app name. There is no ⓘ button on the PC layout; <strong>About</strong> is in the gear menu. The Mac title bar is unchanged.</p>
+<figure><img alt="PC title bar" src="osk-121-pc-titlebar.png"></figure>
 <h2 id="gear-menu">Gear menu</h2>
 <p>The <strong>gear</strong> button in the top bar opens the full menu on every OS:</p>
+<p>Since 1.2.1 the menu is grouped, with short submenus and no items that a top-bar button already does:</p>
 <ul>
 <li><strong>Show / Hide Keyboard</strong></li>
-<li><strong>Active Mode</strong> (switch between Active and Typing mode)</li>
 <li><strong>Layout</strong>: Letters (ABC) or Symbols (#+=)</li>
-<li><strong>Panels</strong>: Cursor Keys and Numeric Keypad, Window Switcher Sidebar, Clipboard History, Text Editor (bottom)</li>
-<li><strong>Calculator</strong>: off, Standard, Scientific, Programmer, and Paper Tape</li>
-<li><strong>Zoom (full width, bottom third)</strong>, <strong>Bigger</strong>, <strong>Smaller</strong>, <strong>Reset Size</strong></li>
-<li><strong>On-Screen Keyboard Help</strong>, <strong>About On-Screen Keyboard</strong>, <strong>Quit</strong></li>
+<li><strong>Panels</strong>: Window Switcher (Left), Cursor Keys and Keypad (Right), Text Editor (Bottom). Checkmarks show which are open.</li>
+<li><strong>Tools</strong>: Keyboard (Calculator Off), Calculator: Standard, Calculator: Scientific, Calculator: Programmer, and Paper Tape</li>
+<li><strong>Zoom (Full Width, Bottom Third)</strong></li>
+<li><strong>Help</strong>, <strong>About</strong></li>
+<li><strong>Quit</strong></li>
 </ul>
+<p>Things left out because the top bar already has them: Active/Typing mode (the <strong>Typing / Active</strong> button, or the menu-bar/tray menu), Clipboard history (the <strong>Clipboard</strong> button), and Bigger, Smaller and Reset Size (the <strong>A−</strong>, <strong>A</strong> and <strong>A+</strong> buttons). The password generator is on the symbols layout, as before.</p>
+<figure><img alt="The gear menu" src="osk-121-gear-menu.png"></figure>
 <p>The macOS menu bar (shown in Active mode) has only the standard menus: the app menu (<strong>About On-Screen Keyboard</strong>, Hide, Hide Others, Show All, Quit), <strong>Edit</strong> (Undo, Redo, Cut, Copy, Paste, Select All) and <strong>Help</strong> (Help and the GitHub link).</p>
-<figure><img alt="The gear menu" src="guide-gear-menu.png"></figure>
 <h2 id="typing-mode-and-active-mode">Typing mode and Active mode</h2>
 <ul>
 <li><strong>Typing mode</strong> (default at launch): the keyboard never takes focus, so its keys type into the app you were using.</li>
 <li><strong>Active mode</strong>: the keyboard becomes focusable and comes to the front. On macOS its menu bar appears, and you can type into the keyboard's own fields, such as the calculator or the password generator.</li>
 </ul>
-<p>Switch with the <strong>Typing / Active</strong> button in the top bar, the gear menu, or the menu-bar/tray icon menu. Opening the <a href="#built-in-text-editor">built-in text editor</a> switches to Active mode by itself, and closing it puts back the previous mode. Active mode shows an orange outline and an orange <strong>Active</strong> button. Switching back to Typing mode returns focus to the app that was in front.</p>
+<p>Switch with the <strong>Typing / Active</strong> button in the top bar or the menu-bar/tray icon menu. Opening the <a href="#built-in-text-editor">built-in text editor</a> switches to Active mode by itself, and closing it puts back the previous mode. Active mode shows an orange outline and an orange <strong>Active</strong> button. Switching back to Typing mode returns focus to the app that was in front.</p>
 <figure><img alt="Active mode" src="guide-active.png"></figure>
 <h2 id="about-and-help">About and Help</h2>
 <p>The <strong>i</strong> button in the top bar, <strong>About On-Screen Keyboard</strong> in the gear menu, and the macOS app menu open the About window: app icon, name, version, release date, © 2026 John Phelps, the MIT License, the GitHub link and credits. Its <strong>Help</strong> button opens this guide inside the app, with screenshots, and works offline.</p>

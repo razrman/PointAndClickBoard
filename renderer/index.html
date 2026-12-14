@@ -31,6 +31,10 @@
     <button id="history-btn" class="tb-btn" title="Clipboard history">Clipboard &#9662;</button>
     <button id="mode-btn" class="tb-btn" title="Typing mode: keys go to the app you were using. Click for Active mode." aria-pressed="false">Typing</button>
     <button id="about-btn" class="tb-btn" title="About On-Screen Keyboard" aria-label="About">&#9432;</button>
+    <span id="pc-window-buttons" hidden>
+      <button id="pc-min" class="tb-btn pc-wb" title="Minimize" aria-label="Minimize">&#8211;</button>
+      <button id="pc-max" class="tb-btn pc-wb" title="Maximize: full width, bottom third of the screen" aria-label="Maximize">&#9633;</button>
+    </span>
     <button id="close-btn" class="tb-btn" title="Quit">&#10005;</button>
   </div>
   <div id="history-panel" hidden>
@@ -148,9 +152,7 @@
   </div>
   <div id="editor-panel" hidden>
     <div id="ed-sugbar">
-      <button id="ed-prev" class="ed-page" title="Previous suggestions">&#9664;</button>
       <div id="ed-sugs"></div>
-      <button id="ed-next" class="ed-page" title="More suggestions">&#9654;</button>
     </div>
     <div id="ed-body">
       <div id="ed-text" title="Built-in text editor"></div>

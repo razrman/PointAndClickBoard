@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const EM = require('../src/editorModel');
 const EDMODE = require('../src/editorMode');
 const HT = require('../src/humanTyper');
@@ -150,4 +152,65 @@ test('Send: remembers the front app (and never the keyboard itself)', async () =
   assert.strictEqual(await fa.restore(e), true);
   assert.strictEqual(calls[1][calls[1].length - 1], '99');
   assert.strictEqual(await fa.restore(null), false);
+});
+
+test('editor: isTypingWord is true only while a word is being typed', () => {
+  const at = (text) => ({ text, anchor: text.length, focus: text.length });
+  assert.strictEqual(EM.isTypingWord(at('')), false);
+  assert.strictEqual(EM.isTypingWord(at('The two dogs barked ')), false);
+  assert.strictEqual(EM.isTypingWord(at('The two dogs barked f')), true);
+  assert.strictEqual(EM.isTypingWord(at('fone')), true);
+  assert.strictEqual(EM.isTypingWord(at("don'")), true);
+  assert.strictEqual(EM.isTypingWord(at('abc12')), false);
+  assert.strictEqual(EM.isTypingWord({ text: 'The dogs', anchor: 4, focus: 4 }), false);
+  assert.strictEqual(EM.isTypingWord({ text: 'The dogs', anchor: 5, focus: 5 }), true);
+});
+
+test('carousel: no paging buttons, at most 5 suggestions, mid-word or strong next words', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'editor.js'), 'utf8');
+  assert.ok(!/ed-prev|ed-next/.test(html + js), 'paging buttons removed');
+  assert.ok(/isTypingWord/.test(js));
+  assert.ok(/isAfterSpace/.test(js));
+  assert.ok(/limit: 5/.test(js));
+});
+
+test('editor: isAfterSpace is true after a space following a word, not on an empty editor or line start', () => {
+  const at = (text) => ({ text, anchor: text.length, focus: text.length });
+  assert.strictEqual(EM.isAfterSpace(at('Walked to ')), true);
+  assert.strictEqual(EM.isAfterSpace(at('walked to')), false);
+  assert.strictEqual(EM.isAfterSpace(at('')), false);
+  assert.strictEqual(EM.isAfterSpace(at('First.\n')), false);
+  assert.strictEqual(EM.isAfterSpace(at('First.\n ')), false);
+});
+
+test('editor: Tab / Shift+Tab move the highlight, Enter accepts it; empty bar keeps normal Tab and Enter', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'editor.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'style.css'), 'utf8');
+  const tab = js.slice(js.indexOf("case 'Tab': {"), js.indexOf("case 'Space'"));
+  assert.ok(tab.includes('moveHighlight(shift ? -1 : 1)'), 'Tab moves forward, Shift+Tab back');
+  assert.ok(tab.includes("insert(st, '" + String.fromCharCode(92) + "t')"), 'empty bar inserts a tab');
+  assert.ok(!tab.includes('.click()'), 'Tab no longer accepts a word');
+  const ent = js.slice(js.indexOf("case 'Enter': case 'NumEnter': {"), js.indexOf("case 'Escape'"));
+  assert.ok(ent.includes('sugButtons()[sugIndex]') && ent.includes('pick.click()'), 'Enter accepts the highlighted word');
+  assert.ok(ent.includes("insert(st, '" + String.fromCharCode(92) + "n')"), 'empty bar inserts a newline');
+  assert.ok(js.includes('sugIndex = (sugIndex + dir + n) % n'), 'highlight cycles around');
+  assert.ok(js.includes('sugIndex = 0; // a new list'), 'typing resets the highlight to the first word');
+  assert.ok(js.includes(String.fromCharCode(92) + "u21b5"), 'highlighted word shows the Enter hint');
+  assert.ok(!js.includes("hint.textContent = 'Tab'"), 'no Tab hint');
+  assert.ok(css.includes('.ed-sug.first') && css.includes('.ed-tabhint'));
+  const st = { text: 'The two dogs barked f', anchor: 21, focus: 21 };
+  assert.strictEqual(EM.applySuggestion(st, 'ferociously').text, 'The two dogs barked ferociously ');
+});
+
+test('editor: Esc dismisses the suggestions so Tab inserts a tab; suggestions return on the next letter; Esc still cancels Send first', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'editor.js'), 'utf8');
+  assert.ok(js.includes("case 'Escape': dismissSugs(); break;"), 'on-screen Esc dismisses');
+  const kd = js.slice(js.indexOf("document.addEventListener('keydown'"));
+  const stop = kd.indexOf("e.key === 'Escape' && sending");
+  const dismiss = kd.indexOf("e.key === 'Escape' && wants()");
+  assert.ok(stop >= 0 && dismiss > stop, 'Send cancel is checked before dismissing');
+  assert.ok(js.includes('EM.isTypingWord(st) && !sugDismissed'));
+  assert.ok(js.includes('!dismissedNow && EM.isAfterSpace(st)'));
+  assert.ok(/sugDismissed = false;/.test(js.slice(js.indexOf('function char('))), 'a typed letter brings suggestions back');
 });

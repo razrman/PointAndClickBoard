@@ -92,6 +92,14 @@
   var SING_DET = { a: 1, an: 1, one: 1, each: 1, every: 1, another: 1, this: 1, that: 1 };
   var PLUR_DET = { two: 1, three: 1, four: 1, five: 1, six: 1, seven: 1, eight: 1, nine: 1, ten: 1, many: 1, several: 1, these: 1, those: 1, both: 1, few: 1 };
 
+  // Carousel trimming (1.2.1): at most 5 candidates, drop those scoring more than CUTOFF below the best,
+  // drop the word exactly as typed, and at most 2 sound-alikes. Function words and articles are not banned:
+  // every candidate ranks by the same score, led by how often it follows the previous word.
+  var MAX_CANDIDATES = 5, CUTOFF = 2.0, MAX_SOUNDALIKE = 2;
+  // After a space: follower must be at least 5% of the previous word's uses (and seen 3+ times),
+  // at least half as likely as the best follower, and at most 3 are shown.
+  var NEXT_MAX = 3, NEXT_MIN_PROB = 0.05, NEXT_MIN_COUNT = 3, NEXT_REL = 0.5;
+
   var W = { uni: 0.55, bi: 0.9, tag: 1.6, colloc: 4.2, agree: 3.0, article: 5.0, sound: 3.2, soundNorm: 3.0, soundRaw: 0.6, soundSame: 1.5, lambda: 0.65 };
 
   function createPredictor(data, collocations) {
@@ -262,7 +270,7 @@
 
     function suggest(textBefore, opts) {
       opts = opts || {};
-      var limit = opts.limit || 24;
+      var limit = opts.limit || MAX_CANDIDATES;
       var P = parse(textBefore);
       if (P.midWord) return [];
       var prefix = lower(P.prefix);
@@ -354,7 +362,43 @@
         if (prevMap) prevMap.forEach(function (_c, wi) { consider(wi, 'next', 0); });
         colls.forEach(function (l) { l.forEach(function (w) { var wi = index.get(w); if (wi !== undefined) consider(wi, 'next', 0); }); });
       }
-      var list = Array.from(cand.values()).sort(function (x, y) { return y.score - x.score; }).slice(0, limit);
+      if (!prefix) {
+        // Next-word suggestions (after a space): only words that often follow the previous word, ranked by the
+        // bigram probability count(prev, w) / freq(prev). Nothing at the start of a line or in an empty editor,
+        // and nothing when no follower is strong enough. At most NEXT_MAX words, with a stricter relative cut-off.
+        var out = [];
+        var lineStart = /(^|\n)[ \t]*$/.test(String(textBefore || ''));
+        if (!lineStart && /[ \t]$/.test(String(textBefore || '')) && P.prev && P.prev !== '<s>' && prevMap && prevFreq > 0) {
+          var rows = [];
+          prevMap.forEach(function (cnt, wi) {
+            var pr = cnt / prevFreq;
+            if (cnt >= NEXT_MIN_COUNT && pr >= NEXT_MIN_PROB) rows.push({ i: wi, prob: pr });
+          });
+          rows.sort(function (x, y) { return y.prob - x.prob; });
+          for (var ri = 0; ri < rows.length && out.length < NEXT_MAX; ri++) {
+            if (ri > 0 && rows[ri].prob < rows[0].prob * NEXT_REL) break;
+            out.push(rows[ri]);
+          }
+        }
+        var rawN = P.prefix;
+        return out.map(function (x) {
+          var w = words[x.i];
+          if (w === 'i' || /^i'/.test(w)) w = 'I' + w.slice(1);
+          else if (P.sentenceStart) w = w[0].toUpperCase() + w.slice(1);
+          return { word: w, kind: 'next', score: Math.round(x.prob * 1000) / 1000 };
+        });
+      }
+      var sorted = Array.from(cand.values()).sort(function (x, y) { return y.score - x.score; });
+      var list = [], sounds = 0, top = null;
+      for (var li = 0; li < sorted.length && list.length < Math.min(limit, MAX_CANDIDATES); li++) {
+        var c = sorted[li], cw = words[c.i];
+        if (cw === prefix) continue; // never suggest exactly what is already typed
+        if (c.kind === 'soundalike') { if (sounds >= MAX_SOUNDALIKE) continue; }
+        if (top === null) top = c.score;
+        else if (c.score < top - CUTOFF) break;
+        if (c.kind === 'soundalike') sounds++;
+        list.push(c);
+      }
       var raw = P.prefix;
       return list.map(function (x) {
         var w = words[x.i];

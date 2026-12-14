@@ -36,7 +36,7 @@ test('About page shows icon, version, date, copyright, license, GitHub and a Hel
 
 test('top bar has the gear menu, mode toggle and About buttons', () => {
   const html = fs.readFileSync(path.join(root, 'renderer', 'index.html'), 'utf8');
-  for (const id of ['gear-btn', 'mode-btn', 'about-btn']) assert.ok(html.includes('id="' + id + '"'), id);
+  for (const id of ['gear-btn', 'mode-btn', 'about-btn', 'pc-min', 'pc-max', 'pc-window-buttons']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(html.includes('<svg'), 'gear uses an SVG glyph');
   const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
   assert.match(main, /menu\.popup\(/);

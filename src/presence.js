@@ -33,40 +33,38 @@ function dockMenuTemplate(actions, visible) {
 }
 
 // The gear menu in the keyboard's top bar: the one full menu.
-// st: { visible, active, layout, cursor, windows, history, calc, tape, zoomed }
+// 1.2.1 clean-up: grouped with separators and short submenus; items that a title-bar button already does
+// (Active/Typing, Clipboard history, Bigger / Smaller / Reset size) are not repeated here.
+// st: { visible, layout, cursor, windows, editor, calc, tape, zoomed }
 function gearMenuTemplate(a, st) {
   a = a || {}; st = st || {};
   const chk = (id, label, checked, click) => ({ id, label, type: 'checkbox', checked: !!checked, click });
+  const calcItem = (id, label, mode) => ({ id, label, type: 'radio', checked: (st.calc || null) === mode, click: () => a.calc && a.calc(mode) });
   return [
     { id: 'toggle', label: st.visible === false ? 'Show Keyboard' : 'Hide Keyboard', click: st.visible === false ? a.show : a.hide },
-    chk('mode', 'Active Mode (type into the keyboard\'s own fields)', st.active, a.toggleMode),
     { type: 'separator' },
     { label: 'Layout', submenu: [
       { id: 'letters', label: 'Letters (ABC)', type: 'radio', checked: st.layout !== 'symbols', click: () => a.layout && a.layout('qwerty') },
       { id: 'symbols', label: 'Symbols (#+=)', type: 'radio', checked: st.layout === 'symbols', click: () => a.layout && a.layout('symbols') },
     ] },
     { label: 'Panels', submenu: [
-      chk('cursor', 'Cursor Keys and Numeric Keypad', st.cursor, a.toggleCursor),
-      chk('windows', 'Window Switcher Sidebar', st.windows, a.toggleWindows),
-      chk('history', 'Clipboard History', st.history, a.toggleHistory),
-      chk('editor', 'Text Editor (bottom)', st.editor, a.toggleEditor),
+      chk('windows', 'Window Switcher (Left)', st.windows, a.toggleWindows),
+      chk('cursor', 'Cursor Keys and Keypad (Right)', st.cursor, a.toggleCursor),
+      chk('editor', 'Text Editor (Bottom)', st.editor, a.toggleEditor),
     ] },
-    { label: 'Calculator', submenu: [
-      { id: 'calc-off', label: 'Keyboard (calculator off)', type: 'radio', checked: !st.calc, click: () => a.calc && a.calc(null) },
-      { id: 'calc-standard', label: 'Standard', type: 'radio', checked: st.calc === 'standard', click: () => a.calc && a.calc('standard') },
-      { id: 'calc-scientific', label: 'Scientific', type: 'radio', checked: st.calc === 'scientific', click: () => a.calc && a.calc('scientific') },
-      { id: 'calc-programmer', label: 'Programmer', type: 'radio', checked: st.calc === 'programmer', click: () => a.calc && a.calc('programmer') },
+    { label: 'Tools', submenu: [
+      calcItem('calc-off', 'Keyboard (Calculator Off)', null),
+      calcItem('calc-standard', 'Calculator: Standard', 'standard'),
+      calcItem('calc-scientific', 'Calculator: Scientific', 'scientific'),
+      calcItem('calc-programmer', 'Calculator: Programmer', 'programmer'),
       { type: 'separator' },
       chk('tape', 'Paper Tape', st.tape, a.toggleTape),
     ] },
     { type: 'separator' },
-    chk('zoom', 'Zoom (full width, bottom third)', st.zoomed, a.toggleZoom),
-    { id: 'bigger', label: 'Bigger', click: a.bigger },
-    { id: 'smaller', label: 'Smaller', click: a.smaller },
-    { id: 'reset-size', label: 'Reset Size', click: a.resetSize },
+    chk('zoom', 'Zoom (Full Width, Bottom Third)', st.zoomed, a.toggleZoom),
     { type: 'separator' },
-    { id: 'help', label: 'On-Screen Keyboard Help', click: a.help },
-    { id: 'about', label: 'About On-Screen Keyboard', click: a.about },
+    { id: 'help', label: 'Help', click: a.help },
+    { id: 'about', label: 'About', click: a.about },
     { type: 'separator' },
     { id: 'quit', label: 'Quit', click: a.quit },
   ];

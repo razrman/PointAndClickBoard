@@ -78,6 +78,21 @@
     while (b < s.text.length && WORD.test(s.text[b])) b++;
     return { start: a, end: b, word: s.text.slice(a, c) };
   }
+  // True when at least one letter of the current word is right before the caret, i.e. a word is being typed.
+  // The suggestion carousel only shows candidates then (not after a space or in an empty editor).
+  function isTypingWord(s) {
+    var before = textBefore(s);
+    if (!/[A-Za-z'\u2019]$/.test(before)) return false;
+    return /[A-Za-z]/.test(currentWord(s).word);
+  }
+
+  // True when the caret is right after a space that follows a word on the same line, where strong
+  // next-word suggestions may be shown. False in an empty editor and at the start of a line.
+  function isAfterSpace(s) {
+    var before = textBefore(s);
+    return /[A-Za-z0-9.,;:!?'")”][ \t]+$/.test(before) && !/(^|\n)[ \t]*$/.test(before);
+  }
+
   // Text the predictor reads: everything before the caret.
   function textBefore(s) { return s.text.slice(0, selStart(s)); }
 
@@ -103,7 +118,7 @@
   History.prototype.pop = function () { return this.stack.pop() || null; };
 
   return { create: create, insert: insert, backspace: backspace, del: del, left: left, right: right, home: home, end: end,
-    up: up, down: down, selectAll: selectAll, clear: clear, currentWord: currentWord, textBefore: textBefore,
+    up: up, down: down, selectAll: selectAll, clear: clear, currentWord: currentWord, textBefore: textBefore, isTypingWord: isTypingWord, isAfterSpace: isAfterSpace,
     applySuggestion: applySuggestion, selStart: selStart, selEnd: selEnd, hasSelection: hasSelection,
     selectedText: selectedText, moveTo: moveTo, History: History };
 });

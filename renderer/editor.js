@@ -8,7 +8,7 @@
   var LS_TEXT = 'osk.editor.text', LS_OPEN = 'osk.editor.open';
   function $(id) { return document.getElementById(id); }
   var panel = $('editor-panel'), toggle = $('editor-toggle'), textEl = $('ed-text'), sugEl = $('ed-sugs');
-  var statusEl = $('ed-status'), sendBtn = $('ed-send'), prevBtn = $('ed-prev'), nextBtn = $('ed-next');
+  var statusEl = $('ed-status'), sendBtn = $('ed-send');
   var st = EM.create(safeGet(LS_TEXT) || '');
   var undo = new EM.History(200);
   var open = false, active = false, sending = false, calcHidden = false, sendInfo = null;
@@ -75,42 +75,66 @@
 
   // ---------- suggestions ----------
   var sugTimer = null;
+  var sugDismissed = false; // Esc hides the current suggestions until the next letter is typed
+  var sugIndex = 0; // highlighted suggestion: Tab / Shift+Tab move it, Enter accepts it
+  function sugButtons() { return Array.prototype.slice.call(sugEl.querySelectorAll('.ed-sug')); }
+  function markHighlight() {
+    sugButtons().forEach(function (b, i) {
+      var old = b.querySelector('.ed-tabhint');
+      if (old) old.remove();
+      b.classList.toggle('first', i === sugIndex);
+      b.title = (b.dataset.kind === 'soundalike' ? 'Sounds like what you typed. ' : '') + (i === sugIndex ? 'Press Enter to use this word' : 'Tap to use this word');
+      if (i === sugIndex) {
+        var hint = document.createElement('span');
+        hint.className = 'ed-tabhint';
+        hint.textContent = '\u21b5';
+        b.appendChild(hint);
+      }
+    });
+  }
+  function moveHighlight(dir) {
+    var n = sugButtons().length;
+    if (!n) return false;
+    sugIndex = (sugIndex + dir + n) % n;
+    markHighlight();
+    return true;
+  }
+  function dismissSugs() { sugDismissed = true; refreshSugs(); }
   function schedule() { clearTimeout(sugTimer); sugTimer = setTimeout(refreshSugs, 25); }
   function refreshSugs() {
     var p = getPredictor();
     var list = [];
-    try { list = p ? p.suggest(EM.textBefore(st), { limit: 24 }) : []; } catch (e) { list = []; }
+    var before = EM.textBefore(st);
+    // Mid-word: once at least one letter of the current word has been typed. After a space: only strong
+    // next-word followers of the previous word (the predictor returns none when nothing is strong enough,
+    // on an empty editor or at the start of a line).
+    var typingWord = EM.isTypingWord(st) && !sugDismissed;
+    var dismissedNow = sugDismissed;
+    var afterSpace = !typingWord && !dismissedNow && EM.isAfterSpace(st);
+    if (typingWord || afterSpace) { try { list = p ? p.suggest(before, { limit: 5 }) : []; } catch (e) { list = []; } }
+    list = list.slice(0, 5);
     sugEl.innerHTML = '';
+    sugIndex = 0; // a new list starts with the first word highlighted
     list.forEach(function (s) {
       var b = document.createElement('button');
       b.className = 'ed-sug ' + s.kind;
       b.tabIndex = -1;
       b.textContent = s.word;
       if (s.kind === 'soundalike') b.title = 'Sounds like what you typed';
+      b.dataset.kind = s.kind;
+      b.dataset.word = s.word;
       b.addEventListener('click', function () { set(EM.applySuggestion(st, s.word)); });
       sugEl.appendChild(b);
     });
-    if (!list.length) {
+    markHighlight();
+    if (!list.length && typingWord) {
       var e = document.createElement('span');
       e.className = 'ed-nosug';
       e.textContent = 'No suggestions';
       sugEl.appendChild(e);
     }
     sugEl.scrollLeft = 0;
-    pagers();
   }
-  function pagers() {
-    prevBtn.disabled = sugEl.scrollLeft <= 1;
-    nextBtn.disabled = sugEl.scrollLeft + sugEl.clientWidth >= sugEl.scrollWidth - 1;
-  }
-  function page(dir) {
-    sugEl.scrollLeft += dir * Math.max(80, sugEl.clientWidth * 0.85);
-    setTimeout(pagers, 30);
-  }
-  prevBtn.addEventListener('click', function () { page(-1); });
-  nextBtn.addEventListener('click', function () { page(1); });
-  sugEl.addEventListener('scroll', pagers);
-
   // ---------- editing ----------
   function set(next, noUndo) {
     if (!next || next === st) return;
@@ -142,6 +166,7 @@
       if (k === 'a') selectAll(); else if (k === 'c') copy(); else if (k === 'x') cut(); else if (k === 'v') paste(); else if (k === 'z') doUndo();
       return;
     }
+    if (/[A-Za-z]/.test(ch)) sugDismissed = false; // suggestions come back on the next letter typed
     set(EM.insert(st, ch));
   }
   var NUM = { NumPad0: '0', NumPad1: '1', NumPad2: '2', NumPad3: '3', NumPad4: '4', NumPad5: '5', NumPad6: '6', NumPad7: '7', NumPad8: '8', NumPad9: '9',
@@ -160,8 +185,20 @@
       case 'End': set(EM.end(st, ext), true); break;
       case 'PageUp': set(EM.moveTo(st, 0, ext), true); break;
       case 'PageDown': set(EM.moveTo(st, st.text.length, ext), true); break;
-      case 'Enter': case 'NumEnter': set(EM.insert(st, '\n')); break;
-      case 'Tab': set(EM.insert(st, '\t')); break;
+      case 'Enter': case 'NumEnter': {
+        // Enter accepts the highlighted suggestion; with an empty bar (or after Esc) it inserts a newline.
+        var pick = !mods.length ? sugButtons()[sugIndex] : null;
+        if (pick) pick.click(); else set(EM.insert(st, '\n'));
+        break;
+      }
+      case 'Escape': dismissSugs(); break;
+      case 'Tab': {
+        // Tab moves the highlight to the next suggestion (Shift+Tab back), cycling around.
+        // With an empty bar, or after Esc clears it, Tab inserts a tab.
+        if (!mods.length && moveHighlight(shift ? -1 : 1)) break;
+        set(EM.insert(st, '\t'));
+        break;
+      }
       case 'Space': set(EM.insert(st, ' ')); break;
       default: if (NUM[name]) set(EM.insert(st, NUM[name]));
     }
@@ -214,6 +251,7 @@
     Home: 'Home', End: 'End', Enter: 'Enter', Tab: 'Tab', PageUp: 'PageUp', PageDown: 'PageDown' };
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && sending) { window.osk.editorStop(); e.preventDefault(); return; }
+    if (e.key === 'Escape' && wants()) { dismissSugs(); e.preventDefault(); return; }
     if (!wants() || e.isComposing) return;
     var mods = [];
     if (e.metaKey) mods.push('meta');
@@ -270,7 +308,7 @@
     calc: function (on) { calcHidden = !!on; panel.hidden = !open || calcHidden; toggle.hidden = calcHidden; drawStatus(); },
     state: function () { return { text: st.text, anchor: st.anchor, focus: st.focus, open: open, active: active, sending: sending }; },
     setText: function (t) { set(EM.create(t)); },
-    suggestions: function () { return Array.prototype.map.call(sugEl.querySelectorAll('.ed-sug'), function (b) { return b.textContent; }); },
+    suggestions: function () { return Array.prototype.map.call(sugEl.querySelectorAll('.ed-sug'), function (b) { return b.dataset.word || b.textContent; }); },
   };
 
   draw();

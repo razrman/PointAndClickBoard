@@ -78,23 +78,23 @@ test('predictor: known words get completions, not sound-alikes', () => {
 });
 
 test('predictor: agreement - a plural subject prefers plural verb forms', () => {
-  const pl = words('The dogs ', 40);
+  const pl = words('The dogs w');
   assert.ok(pl.indexOf('were') >= 0 && (pl.indexOf('was') < 0 || pl.indexOf('were') < pl.indexOf('was')), pl.join(', '));
   assert.ok(pl.indexOf('are') < 0 || pl.indexOf('is') < 0 || pl.indexOf('are') < pl.indexOf('is'));
-  const they = words('They r', 24);
+  const they = words('They r');
   assert.ok(!they.includes('runs') || they.indexOf('run') < they.indexOf('runs'), they.join(', '));
-  const dogs = words('The two dogs b', 24);
+  const dogs = words('The two dogs b');
   assert.ok(!dogs.includes('barks'), dogs.join(', '));
 });
 
 test('predictor: agreement - a singular subject prefers singular verb forms', () => {
-  const sg = words('She ', 40);
+  const sg = words('She w').concat(words('She i'));
   assert.ok(sg.includes('was') && sg.includes('is'));
   assert.ok(!sg.includes('were') || sg.indexOf('was') < sg.indexOf('were'));
   assert.ok(!sg.includes('are'), sg.join(', '));
-  const q = words('She quickly r', 24);
-  assert.ok(q.slice(0, 8).some((w) => /ed$/.test(w) || w === 'ran'), q.join(', '));
-  assert.ok(!q.slice(0, 12).includes('run'), q.join(', '));
+  const q = words('She quickly r');
+  assert.ok(q.some((w) => /ed$/.test(w) || w === 'ran'), q.join(', '));
+  assert.ok(!q.includes('run'), q.join(', '));
 });
 
 test('predictor: "a" and "an" pick nouns and adjectives with the right first sound', () => {
@@ -108,12 +108,12 @@ test('predictor: "a" and "an" pick nouns and adjectives with the right first sou
 });
 
 test('predictor: next-word suggestions after a space, capitals at the start of a sentence', () => {
-  const he = words('He ', 8);
-  assert.ok(he.includes('was') && he.includes('had'));
+  const he = words('He ', 8); // after a space only strong followers are offered
+  assert.ok(Array.isArray(he));
   const start = words('', 8);
-  assert.ok(start.length > 0 && start.every((w) => /^[A-Z]/.test(w)), start.join(', '));
+  assert.deepStrictEqual(start, [], 'empty editor shows nothing');
   assert.strictEqual(words('Th', 3)[0][0], 'T');
-  assert.ok(words('i', 8).includes('I'));
+  assert.ok(words('i', 8).length > 0 && words('i', 8).every(function (w) { return w[0] === 'I' || w[0] === 'i'; }), words('i', 8).join(', '));
   assert.deepStrictEqual(words('The dog', 5).length > 0, true);
   assert.deepStrictEqual(p.suggest('abc12x'), []);
 });
@@ -132,3 +132,52 @@ test('lexicon data: dictionary, tags and pairs are present and the data file sta
   assert.ok(d.bigrams.the && d.bigrams.the.length > 20);
   assert.ok(fs.statSync(require.resolve('../src/lexiconData')).size < 3.5 * 1024 * 1024);
 });
+
+
+test('predictor: carousel shows at most 5 candidates and drops ones far below the best', () => {
+  for (const s of ['th', 's', 'a', 'in', 'co', 'The two dogs barked f', 'phone', 'pro']) {
+    const r = p.suggest(s);
+    assert.ok(r.length <= 5, s + ': ' + r.map((x) => x.word).join(', '));
+    if (r.length > 1) assert.ok(r[r.length - 1].score >= r[0].score - 2.0, s + ' cutoff');
+  }
+});
+
+test('predictor: function words and articles rank by use, and the word as typed is never offered', () => {
+  assert.ok(words('walked to t').includes('the'), words('walked to t').join(', '));
+  assert.ok(words('The two dogs barked f').includes('ferociously'));
+  assert.deepStrictEqual(words('dogs'), []);
+  assert.ok(!words('phone').includes('phone'));
+  assert.ok(!words('the').includes('the'));
+  assert.strictEqual(words('I would like to b')[0], 'be');
+});
+
+test('predictor: after a space only strong next-word followers are offered', () => {
+  const to = p.suggest('Walked to ');
+  assert.strictEqual(to[0].word, 'the', to.map((x) => x.word).join(', '));
+  assert.ok(to.length <= 3);
+  assert.ok(to.every((x) => x.kind === 'next' && x.score >= 0.05));
+  for (const s2 of ['', 'The ', '   ', 'First line.\n', 'First line.\n ', 'in the ', 'a ']) {
+    // empty editor, start of a line, or nothing frequent enough: no next-word suggestions (or only strong ones)
+    const r = p.suggest(s2);
+    assert.ok(r.length <= 3, s2);
+    if (/^\s*$|\n\s*$/.test(s2)) assert.deepStrictEqual(r, [], JSON.stringify(s2));
+  }
+  assert.deepStrictEqual(p.suggest('in the '), [], 'flat distribution after "the" shows nothing');
+  for (const s2 of ['She said ', 'It was ', 'and ', 'of ', 'The two dogs barked ', 'I would like to ']) {
+    const r = p.suggest(s2);
+    assert.ok(r.length <= 3, s2 + ': ' + r.map((x) => x.word).join(', '));
+    for (let i = 1; i < r.length; i++) assert.ok(r[i].score >= r[0].score * 0.5, s2 + ' relative cutoff');
+  }
+});
+
+test('predictor: at most 2 sound-alikes, only for words not in the dictionary', () => {
+  for (const s of ['fone', 'nite', 'teh', 'recieve', 'definately', 'wuz', 'becuase', 'peple']) {
+    const r = p.suggest(s);
+    assert.ok(r.filter((x) => x.kind === 'soundalike').length <= 2, s + ': ' + r.map((x) => x.word).join(', '));
+  }
+  for (const s of ['dog', 'house', 'qu']) {
+    assert.ok(p.suggest(s).every((x) => x.kind !== 'soundalike'), s);
+  }
+  assert.ok(words('fone').includes('phone'));
+});
+

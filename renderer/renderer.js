@@ -519,8 +519,26 @@
   // Windows/Linux: the gear sits next to the close button at the upper right.
   window.OSK_PLACE_GEAR = function (style) {
     if (style !== 'mac') {
-      var close = document.getElementById('close-btn');
-      close.parentNode.insertBefore(gear, close);
+      // PC: gear right after the app name; no About button in the bar (About is in the gear menu);
+      // Minimize and Maximize before the close button.
+      var title = document.getElementById('title');
+      title.parentNode.insertBefore(gear, title.nextSibling);
+      document.getElementById('about-btn').hidden = true;
+      document.getElementById('pc-window-buttons').hidden = false;
+      document.body.classList.add('pc-titlebar');
     }
   };
+  (function () {
+    var maxBtn = document.getElementById('pc-max');
+    document.getElementById('pc-min').addEventListener('click', function () { window.osk.trafficLight('minimize'); });
+    maxBtn.addEventListener('click', function () {
+      window.osk.trafficLight('zoom').then(function (r) { if (r && typeof r.zoomed === 'boolean') setMax(r.zoomed); });
+    });
+    function setMax(z) {
+      maxBtn.innerHTML = z ? '&#10064;' : '&#9633;';
+      maxBtn.title = z ? 'Restore the previous size' : 'Maximize: full width, bottom third of the screen';
+      maxBtn.classList.toggle('zoomed', !!z);
+    }
+    window.osk.onZoom(setMax);
+  })();
 })();
