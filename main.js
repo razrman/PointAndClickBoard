@@ -13,6 +13,9 @@ const S = require('./src/scale');
 const { PhysicalKeyWatcher } = require('./src/physKeys');
 const presence = require('./src/presence');
 const TL = require('./src/trafficLights');
+const humanTyper = require('./src/humanTyper');
+const { createFrontApp } = require('./src/frontApp');
+const EDMODE = require('./src/editorMode');
 const { execFile } = require('child_process');
 
 const PLATFORM = getPlatformInfo(process.platform);
@@ -25,6 +28,12 @@ let physOn = true; // animate on-screen keys when the physical keyboard is used
 let tapeOpen = true; // calculator paper tape
 let pwOpen = false; // left window-switcher sidebar (remembered between launches)
 let cursorOpen = false; // remembered for the session (the app's lifetime)
+let editorOpen = false; // bottom text-editor panel (the renderer remembers it between launches)
+let modeBeforeEditor = null; // Active/Typing mode before the editor panel switched to Active mode (null = no change to undo)
+let prevFront = null; // app/window that was in front before the keyboard took focus (Send types into it)
+let sending = false;
+let sendCancel = false;
+const frontApp = createFrontApp({ platform: process.platform });
 let watcher = null;
 let calcMode = null; // null = keyboard, otherwise the calc tab name (programmer needs more height)
 
@@ -36,11 +45,12 @@ let programmatic = false; // ignore resize events caused by our own setBounds
 let saveTimer = null;
 let gripStart = null;
 
-function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen, windows: windowsOpen, tape: tapeOpen, pw: pwOpen }; }
+function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen, windows: windowsOpen, tape: tapeOpen, pw: pwOpen, editor: editorOpen }; }
 
 // ---------- physical keyboard animation ----------
 const physWatcher = new PhysicalKeyWatcher({
   onEvent: (id, down) => { if (win && !win.isDestroyed()) win.webContents.send('phys:key', { id: id, down: down }); },
+  onRaw: (id, down) => { if (sending && down && id === 'key:Escape') sendCancel = true; }, // Esc stops Send
   onLockKey: () => {
     // Lock LEDs update right away when a lock key is pressed on the physical keyboard.
     setTimeout(() => { lockMonitor.refresh().then(pushLocks, () => {}); }, 60);
@@ -389,6 +399,57 @@ function setCursorOpen(open) {
   return cursorOpen;
 }
 
+// Bottom text-editor panel. Opening it switches to Active mode (so keys, physical ones too, go to the editor);
+// closing it restores the mode that was on before.
+async function setEditorOpen(open) {
+  if (!win || open === editorOpen) return { open: editorOpen, active: activeMode };
+  editorOpen = open;
+  applyBounds();
+  const step = open ? EDMODE.onOpen(activeMode) : EDMODE.onClose(activeMode, modeBeforeEditor);
+  modeBeforeEditor = step.before;
+  if (step.setActive !== null) await setActiveMode(step.setActive);
+  return { open: editorOpen, active: activeMode };
+}
+
+function pushSend(s) {
+  if (win && !win.isDestroyed()) win.webContents.send('editor:sendState', s);
+}
+
+// Send: give focus back to the app that was in front before Active mode, switch to Typing mode, and type the
+// text one key at a time with human-like timing. Esc (physical) or the Stop button cancels.
+async function sendText(text) {
+  if (sending) { sendCancel = true; return { busy: true }; }
+  text = String(text == null ? '' : text);
+  const steps = humanTyper.plan(text);
+  if (!steps.length) return { done: 0, total: 0, cancelled: false };
+  sending = true;
+  sendCancel = false;
+  pushSend({ sending: true, done: 0, total: steps.length });
+  try {
+    if (activeMode) await setActiveMode(false);
+    modeBeforeEditor = null; // already back in Typing mode
+    const restored = await frontApp.restore(prevFront);
+    await sleep(450);
+    const osCaps = process.platform !== 'darwin' && !!(lockMonitor.state() || {}).caps;
+    let last = 0;
+    const res = await humanTyper.run(steps, {
+      typeText: (ch) => injector.typeText(ch, [], false, osCaps),
+      tapKey: (k) => injector.tapKey(k),
+      sleep: sleep,
+      cancelled: () => sendCancel,
+      progress: (d, t) => { const now = Date.now(); if (now - last > 100 || d === t) { last = now; pushSend({ sending: true, done: d, total: t }); } },
+    });
+    pushSend(Object.assign({ sending: false, restored: restored }, res));
+    return res;
+  } catch (e) {
+    const msg = String(e && e.message ? e.message : e);
+    pushSend({ sending: false, error: msg });
+    return { error: msg };
+  } finally {
+    sending = false;
+  }
+}
+
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 function registerIpc() {
@@ -441,6 +502,9 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('cursor:toggle', (_e, open) => setCursorOpen(!!open));
+  ipcMain.handle('editor:toggle', (_e, open) => setEditorOpen(!!open));
+  ipcMain.handle('editor:send', (_e, text) => sendText(text));
+  ipcMain.handle('editor:stop', () => { sendCancel = true; return sending; });
   ipcMain.handle('calc:mode', (_e, on) => {
     calcMode = on ? (typeof on === 'string' ? on : 'standard') : null;
     applyBounds();
@@ -466,6 +530,13 @@ function registerIpc() {
   });
   ipcMain.handle('history:get', () => history.list(70));
   ipcMain.handle('history:toggle', (_e, open) => { setHistoryOpen(!!open); return historyOpen; });
+  ipcMain.handle('history:text', (_e, id) => {
+    const item = history.get(id);
+    if (!item) return null;
+    history.add(item.text); // moves it to the top
+    pushHistory();
+    return item.text;
+  });
   ipcMain.handle('history:clear', () => { history.clear(); pushHistory(); });
   ipcMain.handle('history:remove', (_e, id) => { history.remove(id); pushHistory(); });
   ipcMain.handle('history:paste', async (_e, id) => {
@@ -537,7 +608,7 @@ function registerIpc() {
   ipcMain.handle('tl:zoomState', () => ({ zoomed: zoomed }));
   ipcMain.handle('menu:gear', (_e, pos) => popupGearMenu(pos));
   ipcMain.handle('mode:get', () => ({ active: activeMode }));
-  ipcMain.handle('mode:toggle', () => ({ active: toggleMode() }));
+  ipcMain.handle('mode:toggle', async () => ({ active: await toggleMode() }));
   ipcMain.handle('about:open', () => openAbout());
   ipcMain.handle('help:open', () => openHelp());
   ipcMain.handle('about:get', () => Object.assign(ABOUT.aboutInfo(), { icon: require('url').pathToFileURL(iconPath()).href }));
@@ -692,6 +763,82 @@ async function runScreenshots(dir) {
 }
 
 
+// ---------- built-in editor demo (dev / verification; only runs with OSK_EDITOR_DEMO=<folder>) ----------
+// Drives the editor with on-screen key clicks, picks suggestions, uses Select All / Copy and (with
+// OSK_EDITOR_DEMO_SEND=1) Send into the app that was in front, saving cropped window captures to the folder.
+async function runEditorDemo(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const log = [];
+  const note = (k, v) => { log.push([k, v]); fs.writeFileSync(path.join(dir, 'osk-120-demo.json'), JSON.stringify(log, null, 1)); };
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const shot = async (name) => { await sleep(400); const img = await win.webContents.capturePage(); fs.writeFileSync(path.join(dir, name), img.toPNG()); note('shot', name); };
+  // Click on-screen keys for each character (Shift for capitals and shifted symbols, the symbols layout when needed).
+  const typeKeys = (text) => js('(' + function (text) {
+    function q(sel) { return document.querySelector('#keys ' + sel); }
+    function layout(l) { var b = q('[data-layout="' + l + '"]'); if (b) b.click(); }
+    var out = [];
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (ch === ' ') { q('[data-key="Space"]').click(); continue; }
+      if (ch === '\n') { q('[data-key="Enter"]').click(); continue; }
+      var b = q('[data-char="' + CSS.escape(ch) + '"]') || q('[data-char="' + CSS.escape(ch.toLowerCase()) + '"]');
+      var shifted = null;
+      if (!b) { shifted = q('[data-shifted="' + CSS.escape(ch) + '"]'); }
+      if (!b && !shifted) { layout('symbols'); b = q('[data-char="' + CSS.escape(ch) + '"]'); shifted = b ? null : q('[data-shifted="' + CSS.escape(ch) + '"]'); }
+      var needShift = shifted || (ch !== ch.toLowerCase());
+      if (needShift) q('[data-shift]').click();
+      (b || shifted).click();
+      out.push(ch);
+      if (document.querySelector('#keys [data-layout="qwerty"]')) layout('qwerty');
+    }
+    return out.join('');
+  } + ')(' + JSON.stringify(text) + ')');
+  const pick = (word) => js('(function(){var b=Array.prototype.find.call(document.querySelectorAll(".ed-sug"),function(x){return x.textContent===' + JSON.stringify(word) + '}); if(b){b.click(); return true;} return false;})()');
+  const sugs = () => js('window.OSK_EDITOR.suggestions()');
+  const edState = () => js('window.OSK_EDITOR.state()');
+  try {
+    await sleep(1500);
+    note('accessibility', process.platform === 'darwin' ? systemPreferences.isTrustedAccessibilityClient(false) : null);
+    note('version', app.getVersion());
+    await js('window.OSK_EDITOR.setText("")');
+    if (!(await js('window.OSK_EDITOR.isOpen()'))) await js('document.getElementById("editor-toggle").click()');
+    await sleep(1200);
+    note('afterOpen', { active: activeMode, editor: editorOpen, prevFront: prevFront && (prevFront.app || prevFront.nativeId) });
+    await typeKeys('The two dogs barked f');
+    await sleep(200);
+    note('sugs:The two dogs barked f', await sugs());
+    await shot('osk-120-1-suggestions.png');
+    note('picked ferociously', await pick('ferociously'));
+    await typeKeys('at the mailman.\nMy fone');
+    await sleep(200);
+    note('sugs:My fone', await sugs());
+    await shot('osk-120-2-soundalike.png');
+    note('picked phone', await pick('phone'));
+    await typeKeys('is new!');
+    await js('document.getElementById("ed-selall").click()');
+    await sleep(100);
+    await js('document.getElementById("ed-copy").click()');
+    await sleep(300);
+    const st = await edState();
+    note('editor', st);
+    note('clipboardMatches', clipboard.readText() === st.text);
+    await shot('osk-120-3-select-all-copy.png');
+    if (process.env.OSK_EDITOR_DEMO_SEND === '1') {
+      await js('document.getElementById("ed-send").click()');
+      await sleep(600);
+      await shot('osk-120-4-sending.png');
+      for (let i = 0; i < 400 && sending; i++) await sleep(100);
+      note('afterSend', { active: activeMode, sending: sending });
+      await sleep(500);
+      await shot('osk-120-5-sent.png');
+    }
+    if (process.env.OSK_EDITOR_DEMO_CLOSE === '1') { await js('window.OSK_EDITOR.setOpen(false)'); await sleep(800); note('closed', { active: activeMode, editor: editorOpen }); }
+    note('done', true);
+  } catch (e) {
+    note('error', String(e && e.stack || e));
+  }
+}
+
 // ---------- About, Help, menus, Active/Typing mode ----------
 const ABOUT = require('./src/about');
 let aboutWin = null;
@@ -733,9 +880,15 @@ function sendMode() {
   updateDockMenu();
 }
 
-function setActiveMode(on) {
+async function setActiveMode(on) {
   on = !!on;
   if (!win || win.isDestroyed() || on === activeMode) return activeMode;
+  if (on) {
+    // Remember the app in front before the keyboard takes focus, so Send can type into it.
+    const fr = await frontApp.capture().catch(() => null);
+    if (fr) prevFront = fr;
+    if (!win || win.isDestroyed() || activeMode) return activeMode;
+  }
   activeMode = on;
   try { win.setFocusable(on); } catch (e) { /* ignore */ }
   if (on) {
@@ -772,6 +925,7 @@ function gearActions() {
     toggleCursor: () => menuCommand('cursor'),
     toggleWindows: () => setWindowsOpen(!windowsOpen),
     toggleHistory: () => setHistoryOpen(!historyOpen),
+    toggleEditor: () => menuCommand('editor'),
     calc: (m) => menuCommand('calc', m),
     toggleTape: () => menuCommand('tape'),
     toggleZoom: () => toggleZoom(),
@@ -786,7 +940,7 @@ function gearActions() {
 async function popupGearMenu(pos) {
   if (!win || win.isDestroyed()) return;
   const ui = await menuState();
-  const st = Object.assign({}, ui, { visible: keyboardVisible(), active: activeMode, windows: windowsOpen, history: historyOpen, zoomed: zoomed });
+  const st = Object.assign({}, ui, { visible: keyboardVisible(), active: activeMode, windows: windowsOpen, history: historyOpen, zoomed: zoomed, editor: editorOpen });
   const menu = Menu.buildFromTemplate(presence.gearMenuTemplate(gearActions(), st));
   const opts = { window: win };
   if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) { opts.x = Math.round(pos.x); opts.y = Math.round(pos.y); }
@@ -824,6 +978,7 @@ app.whenReady().then(() => {
   setupAppMenu();
   if (process.env.OSK_DEBUG) win.webContents.on('console-message', (_e, l, m, line, src) => console.log('[renderer]', m, src + ':' + line));
   if (shotDir) win.webContents.once('did-finish-load', () => runScreenshots(path.resolve(shotDir)).catch((e) => { console.error(e); app.quit(); }));
+  if (process.env.OSK_EDITOR_DEMO) win.webContents.once('did-finish-load', () => runEditorDemo(path.resolve(process.env.OSK_EDITOR_DEMO)).catch((e) => console.error(e)));
 });
 
 // Clicking the Dock icon (macOS) or launching the app again shows the keyboard.

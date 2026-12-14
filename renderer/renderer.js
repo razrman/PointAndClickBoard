@@ -124,6 +124,8 @@
   function sendChar(key) {
     var shown = shiftActive(key) ? key.s : key.k;
     var held = heldMods();
+    // Built-in editor open in Active mode: the key types into the editor instead of the other app.
+    if (window.OSK_EDITOR && window.OSK_EDITOR.wants()) { window.OSK_EDITOR.char(shown, held); afterKey(); return; }
     if (!held.length) { guard(window.osk.type(shown)); }
     else {
       var shiftForCombo = key.alpha ? state.shift : (shown !== key.k);
@@ -133,6 +135,7 @@
   }
   function sendTap(name, held) {
     held = held || heldMods();
+    if (window.OSK_EDITOR && window.OSK_EDITOR.wants()) { window.OSK_EDITOR.tap(name, held, state.shift); return; }
     if (!held.length && !state.shift) guard(window.osk.tap(name));
     else guard(window.osk.tap(name, held, state.shift));
   }
@@ -188,7 +191,10 @@
       b.innerHTML = '<b></b><small></small>';
       b.querySelector('b').textContent = s.text;
       b.querySelector('small').textContent = s.label;
-      b.addEventListener('click', function () { guard(window.osk.shortcut(s.action)); });
+      b.addEventListener('click', function () {
+        if (window.OSK_EDITOR && window.OSK_EDITOR.wants()) { window.OSK_EDITOR.shortcut(s.action); return; }
+        guard(window.osk.shortcut(s.action));
+      });
       el.appendChild(b);
     });
   }
@@ -215,7 +221,13 @@
       var p = document.createElement('button');
       p.className = 'h-paste';
       p.textContent = 'Paste';
-      p.addEventListener('click', function () { guard(window.osk.historyPaste(item.id)); });
+      p.addEventListener('click', function () {
+        if (window.OSK_EDITOR && window.OSK_EDITOR.wants()) {
+          window.osk.historyText(item.id).then(function (t) { if (t) window.OSK_EDITOR.insertText(t); });
+          return;
+        }
+        guard(window.osk.historyPaste(item.id));
+      });
       var d = document.createElement('button');
       d.className = 'h-del';
       d.title = 'Remove';
@@ -359,6 +371,7 @@
     document.getElementById('cursor-toggle').hidden = calcOpen;
     var panel = document.getElementById('cursor-panel');
     panel.hidden = calcOpen || !cursorOpen;
+    if (window.OSK_EDITOR) window.OSK_EDITOR.calc(calcOpen);
     window.osk.calcMode(calcOpen);
     if (calcOpen) window.OSK_CALC_UI.render();
     if (window.OSK_CALC_UI.calcVisibility) window.OSK_CALC_UI.calcVisibility();

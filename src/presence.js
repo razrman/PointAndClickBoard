@@ -49,6 +49,7 @@ function gearMenuTemplate(a, st) {
       chk('cursor', 'Cursor Keys and Numeric Keypad', st.cursor, a.toggleCursor),
       chk('windows', 'Window Switcher Sidebar', st.windows, a.toggleWindows),
       chk('history', 'Clipboard History', st.history, a.toggleHistory),
+      chk('editor', 'Text Editor (bottom)', st.editor, a.toggleEditor),
     ] },
     { label: 'Calculator', submenu: [
       { id: 'calc-off', label: 'Keyboard (calculator off)', type: 'radio', checked: !st.calc, click: () => a.calc && a.calc(null) },

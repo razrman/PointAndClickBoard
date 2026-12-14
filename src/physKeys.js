@@ -29,7 +29,7 @@ class InjectedFilter {
 }
 
 class PhysicalKeyWatcher {
-  // opts: { onEvent(id, down), onLockKey(name), loadHook() }
+  // opts: { onEvent(id, down), onRaw(id, down) (always called, even with the animation off), onLockKey(name), loadHook() }
   constructor(opts) {
     this.opts = opts || {};
     this.hook = null;
@@ -51,6 +51,7 @@ class PhysicalKeyWatcher {
         if (down && this.opts.onLockKey && (id === 'caps' || id === 'key:NumLock' || id === 'key:ScrollLock')) {
           this.opts.onLockKey(id);
         }
+        if (this.opts.onRaw) this.opts.onRaw(id, down);
         if (this.enabled && this.opts.onEvent) this.opts.onEvent(id, down);
       };
       hook.on('keydown', handle(true));

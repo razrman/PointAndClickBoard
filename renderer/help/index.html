@@ -24,6 +24,7 @@ a{color:#0a58ca}</style></head><body><main>
 <li><a href="#clipboard-history">Clipboard history</a></li>
 <li><a href="#calculator-and-paper-tape">Calculator and paper tape</a></li>
 <li><a href="#password-generator">Password generator</a></li>
+<li><a href="#built-in-text-editor">Built-in text editor</a></li>
 <li><a href="#moving-resizing-and-scaling">Moving, resizing and scaling</a></li>
 <li><a href="#window-switcher-sidebar">Window switcher sidebar</a></li>
 <li><a href="#physical-key-animation">Physical-key animation</a></li>
@@ -107,6 +108,32 @@ a{color:#0a58ca}</style></head><body><main>
 <h2 id="password-generator">Password generator</h2>
 <p>The <strong>Gen Password</strong> key on the symbols layout opens the generator: length 8-64 (default 18), optional symbols (shell-safe by default), and an option to exclude look-alike characters. A new password is shown masked, copied to the clipboard and added to the clipboard history masked with a lock. Randomness comes from <code>crypto.getRandomValues</code>. Passwords are never logged.</p>
 <figure><img alt="Password generator" src="7-password-generator.png"></figure>
+<h2 id="built-in-text-editor">Built-in text editor</h2>
+<p>The <strong>▾ Text editor</strong> bar along the bottom edge of the keyboard works like the side expansion buttons: click it to open a text editor under the keys, and click <strong>▴ Text editor</strong> to close it. The window grows upward, so its bottom edge stays put. <strong>Panels &gt; Text Editor (bottom)</strong> in the gear menu does the same. The text and whether the panel is open are remembered between launches.</p>
+<figure><img alt="The built-in editor with word suggestions" src="osk-120-1-suggestions.png"></figure>
+<p><strong>Where keys go.</strong> Opening the editor switches the keyboard to <strong>Active mode</strong> (orange outline and <strong>Active</strong> button) and sends the on-screen keys into the editor. Because Active mode can take focus, typing on the physical keyboard goes into the editor too. Closing the editor puts back the mode you were in before, so if you were in Typing mode, focus returns to the app you were using. The rule is simple: keys go to the editor while it is open in Active mode, and to the other app in Typing mode. The line under the editor always says which (<strong>Keys → editor (Active mode)</strong> or <strong>Typing mode: keys go to the app</strong>). Tap the text to switch back to typing into the editor. While the calculator is open, the editor is hidden and keys work as usual.</p>
+<p>In the editor, the shortcut row (<strong>Undo, Cut, Copy, Paste, Select All</strong>) and the Cmd/Ctrl combinations (A, C, X, V, Z) work on the editor's text. Arrow keys, Home/End and Page Up/Down move the caret (add Shift to select), Return starts a new line, and a clipboard-history <strong>Paste</strong> inserts that entry into the editor. Click in the text to place the caret, drag to select, and double-click to select a word.</p>
+<p><strong>Word suggestions.</strong> The row above the editor offers up to 24 words. Tap one to finish the word you are typing, or replace it, and add a space. Use <strong>◀ ▶</strong> (or scroll sideways) to page through more. After a space, it suggests the next word. Suggestions are capitalized at the start of a sentence.</p>
+<p>Ranking is fully offline, with no network calls, and uses the sentence so far, not just the letters typed:</p>
+<ul>
+<li><strong>Word frequency</strong> from a word list and counts from public-domain books.</li>
+<li><strong>Word pairs</strong> (bigrams): how often a word follows the previous one.</li>
+<li><strong>Grammar</strong>: a small part-of-speech tagger reads the sentence and predicts what comes next (noun, past-tense verb, adverb, ...). After <em>"The two dogs barked f"</em> it expects an adverb, so <strong>fiercely, furiously, frantically, ferociously</strong> come first.</li>
+<li><strong>Agreement</strong>: a plural subject prefers plural verb forms (<em>the dogs were</em>, <em>they run</em>), a singular one prefers singular forms (<em>she was</em>, <em>she runs</em>). <em>a/an</em> and <em>two/one</em> agree with the next word (<em>buy a new...</em>, <em>buy an old...</em>).</li>
+<li><strong>Collocations</strong>: a short hand-written list of verbs and the adverbs that usually go with them (<em>barked → ferociously</em>).</li>
+</ul>
+<p><strong>Sound-alikes.</strong> When the word you typed is not in the dictionary, words that <em>sound</em> the same are mixed in, marked <strong>≈</strong> with a dashed outline. They come from <strong>Soundex</strong> after a small spelling clean-up (ph → f, silent gh, silent final e, kn → n, ...), ranked by frequency and edit distance. For example, <em>fone</em> gives <strong>phone</strong> and <em>nite</em> gives <strong>night</strong>. Plain typos such as <em>teh → the</em> are caught too.</p>
+<figure><img alt="Sound-alike suggestions for "fone"" src="osk-120-2-soundalike.png"></figure>
+<p><strong>Buttons:</strong></p>
+<ul>
+<li><strong>Select All</strong> selects all the text.</li>
+<li><strong>Copy</strong> copies the selection, or all the text if nothing is selected, to the clipboard and Clipboard history.</li>
+<li><strong>Paste</strong> inserts the clipboard.</li>
+<li><strong>Undo</strong> undoes the last edit.</li>
+<li><strong>Clear</strong> empties the editor.</li>
+</ul>
+<figure><img alt="Select All and Copy" src="osk-120-3-select-all-copy.png"></figure>
+<p><strong>Send</strong> types the editor's text into the app you were using before the editor opened, as if a person were typing. It gives focus back to that window, switches to Typing mode, and types one key at a time with random 40–150 ms gaps, short extra pauses after spaces and punctuation, and Return for each new line. Capital letters, symbols and Caps Lock are handled the same way as normal key clicks. While it runs, the button reads <strong>Stop</strong>: click it, or press <strong>Esc</strong> on the physical keyboard, to stop. The editor keeps its text after sending.</p>
 <h2 id="moving-resizing-and-scaling">Moving, resizing and scaling</h2>
 <p>Drag the top bar to move the window. Drag any edge or corner, or the grip in the bottom-right corner, to resize; the keys scale proportionally. <strong>A−</strong> and <strong>A+</strong> step the scale by 10% between 80% and 250%, and the percentage button resets to 125%. Size and position are remembered.</p>
 <figure><img alt="175% scale" src="14-scale-175.png"></figure>
@@ -137,7 +164,7 @@ a{color:#0a58ca}</style></head><body><main>
 <li><strong>Show / Hide Keyboard</strong></li>
 <li><strong>Active Mode</strong> (switch between Active and Typing mode)</li>
 <li><strong>Layout</strong>: Letters (ABC) or Symbols (#+=)</li>
-<li><strong>Panels</strong>: Cursor Keys and Numeric Keypad, Window Switcher Sidebar, Clipboard History</li>
+<li><strong>Panels</strong>: Cursor Keys and Numeric Keypad, Window Switcher Sidebar, Clipboard History, Text Editor (bottom)</li>
 <li><strong>Calculator</strong>: off, Standard, Scientific, Programmer, and Paper Tape</li>
 <li><strong>Zoom (full width, bottom third)</strong>, <strong>Bigger</strong>, <strong>Smaller</strong>, <strong>Reset Size</strong></li>
 <li><strong>On-Screen Keyboard Help</strong>, <strong>About On-Screen Keyboard</strong>, <strong>Quit</strong></li>
@@ -149,7 +176,7 @@ a{color:#0a58ca}</style></head><body><main>
 <li><strong>Typing mode</strong> (default at launch): the keyboard never takes focus, so its keys type into the app you were using.</li>
 <li><strong>Active mode</strong>: the keyboard becomes focusable and comes to the front. On macOS its menu bar appears, and you can type into the keyboard's own fields, such as the calculator or the password generator.</li>
 </ul>
-<p>Switch with the <strong>Typing / Active</strong> button in the top bar, the gear menu, or the menu-bar/tray icon menu. Active mode shows an orange outline and an orange <strong>Active</strong> button. Switching back to Typing mode returns focus to the app that was in front.</p>
+<p>Switch with the <strong>Typing / Active</strong> button in the top bar, the gear menu, or the menu-bar/tray icon menu. Opening the <a href="#built-in-text-editor">built-in text editor</a> switches to Active mode by itself, and closing it puts back the previous mode. Active mode shows an orange outline and an orange <strong>Active</strong> button. Switching back to Typing mode returns focus to the app that was in front.</p>
 <figure><img alt="Active mode" src="guide-active.png"></figure>
 <h2 id="about-and-help">About and Help</h2>
 <p>The <strong>i</strong> button in the top bar, <strong>About On-Screen Keyboard</strong> in the gear menu, and the macOS app menu open the About window: app icon, name, version, release date, © 2026 John Phelps, the MIT License, the GitHub link and credits. Its <strong>Help</strong> button opens this guide inside the app, with screenshots, and works offline.</p>
@@ -171,6 +198,7 @@ npm install
 npm test
 npm start
 npm run dist        # package for the current OS (macOS: dist/On-Screen-Keyboard-&lt;version&gt;-arm64.dmg)</code></pre>
+<p>The editor's word data (<code>src/lexiconData.js</code>) is generated and committed. To rebuild it: <code>sh scripts/fetch-corpus.sh</code> downloads the public-domain books to <code>~/Projects/osk-corpus</code>, then <code>node scripts/build-lexicon.js</code> (about a minute; needs the dev dependencies <code>compromise</code> and <code>wordlist-english</code>).</p>
 <p><code>npm run dist</code> writes the build date to <code>src/buildInfo.json</code>, which the About window shows as the release date. The macOS build compiles <code>native/capshelper</code> with the Xcode Command Line Tools.</p>
 <h2 id="stable-local-signing-on-macos-keeps-permissions-across-updates">Stable local signing on macOS (keeps permissions across updates)</h2>
 <p>The app has no Apple Developer ID. Earlier DMGs were <strong>ad-hoc signed</strong>, and an ad-hoc signature's designated requirement is the code hash, which changes on every build. macOS ties Accessibility, Screen &amp; System Audio Recording and Input Monitoring to that requirement, so each update looked like a new app and the permissions stopped matching (even though Settings still showed the old entry as on).</p>
@@ -213,6 +241,10 @@ security find-identity -p codesigning    # lists &quot;OSK Local Signing&quot; (
 <p>Credits:</p>
 <ul>
 <li>Tux, the Linux penguin shown on the Linux Super keys: created by Larry Ewing (lewing@isc.tamu.edu) with The GIMP. Source: <a href="https://commons.wikimedia.org/wiki/File:Tux.svg">Tux.svg on Wikimedia Commons</a>, file <code>renderer/assets/tux.svg</code>.</li>
+<li>Word list for the text editor: <strong>SCOWL</strong> (Spell Checker Oriented Word Lists), sizes 10–50, Copyright 2000-2016 by Kevin Atkinson, via the <a href="https://github.com/jacksonrayhamilton/wordlist-english">wordlist-english</a> package (MIT). SCOWL is permissively licensed; its copyright and permission notice is in <a href="#">THIRD_PARTY_NOTICES.md</a>.</li>
+<li>Word frequencies, word pairs and part-of-speech statistics: counted from 68 public-domain books from <a href="https://www.gutenberg.org/">Project Gutenberg</a>. Only counts are shipped, not the texts. The book list is in <code>scripts/fetch-corpus.sh</code> and <code>THIRD_PARTY_NOTICES.md</code>.</li>
+<li>Part-of-speech tagging of those books at build time: <a href="https://github.com/spencermountain/compromise">compromise</a> by Spencer Kelly (MIT). It is a development dependency only and is not shipped in the app.</li>
+<li>Soundex, the tagger, the ranking, the collocation list and the editor are original code under this app's MIT license.</li>
 </ul>
 <h2 id="run">Run</h2>
 <p>Requires Node.js 18+.</p>
@@ -253,6 +285,7 @@ npm start</code></pre>
 <li><code>src/calculator.js</code> calculator logic · <code>src/password.js</code> password generator · <code>renderer/calc.js</code> calculator UI · <code>src/tape.js</code> paper tape formatting</li>
 <li><code>src/keyCodes.js</code> physical keycode -&gt; on-screen key id · <code>src/physKeys.js</code> global key hook + injected-key filter · <code>renderer/phys.js</code> key animation</li>
 <li><code>src/platform.js</code> OS/modifier mapping · <code>src/clipboardHistory.js</code> history + watcher · <code>src/layouts.js</code> key layouts · <code>src/injector.js</code> nut.js wrapper</li>
+<li><code>src/predictor.js</code> offline word prediction (Soundex, part-of-speech tagger, ranking) · <code>src/lexiconData.js</code> generated word data · <code>src/collocations.js</code> verb/adverb pairs · <code>src/editorModel.js</code> editor text/caret/selection logic · <code>src/editorMode.js</code> editor panel mode and key-routing rules · <code>src/humanTyper.js</code> Send timing · <code>src/frontApp.js</code> remembers and refocuses the app in front · <code>renderer/editor.js</code> editor UI · <code>scripts/build-lexicon.js</code> rebuilds the word data</li>
 <li><code>src/trafficLights.js</code> Mac window dots: layout check and zoom bounds · <code>src/presence.js</code> Dock / taskbar / tray menu definitions and tray icon choice · <code>renderer/assets/trayTemplate*.png</code> macOS menu-bar template icon · <code>renderer/assets/tray*.png</code> Windows/Linux tray icon</li>
 </ul>
 </main></body></html>

@@ -19,6 +19,8 @@ const BASE = {
   HIST_H: 250,
   CALC_H: 440,
   CALC_PROG_H: 600,
+  EDITOR_BAR_H: 18, // bottom "Text editor" expansion bar (keyboard mode only)
+  EDITOR_H: 170, // built-in text editor panel
 };
 
 function clampScale(s) {
@@ -34,7 +36,7 @@ function stepScale(s, dir) {
   return clampScale(Math.round(n * STEP * 100) / 100);
 }
 
-// mode: { calc: null|'standard'|'scientific'|'programmer', cursor: bool, history: bool, windows: bool, tape: bool, pw: bool }
+// mode: { calc: null|'standard'|'scientific'|'programmer', cursor: bool, history: bool, windows: bool, tape: bool, pw: bool, editor: bool }
 function baseSize(mode) {
   const m = mode || {};
   let w = BASE.WIN_W;
@@ -48,6 +50,7 @@ function baseSize(mode) {
   if (m.windows) w += BASE.SIDEBAR_W;
   if (m.pw && !m.calc) h = BASE.PW_H;
   if (m.calc && m.tape) w += BASE.TAPE_W;
+  if (!m.calc) h += BASE.EDITOR_BAR_H + (m.editor ? BASE.EDITOR_H : 0);
   if (m.history) h += BASE.HIST_H;
   return { width: w, height: h };
 }

@@ -1,6 +1,6 @@
 {
   "name": "onscreen-keyboard",
-  "version": "1.1.6",
+  "version": "1.2.0",
   "description": "Cross-platform on-screen keyboard (Windows, macOS, Linux) with OS-aware shortcuts and a clipboard history",
   "main": "main.js",
   "license": "MIT",
@@ -31,7 +31,8 @@
       "package.json",
       "native/**",
       "LICENSE",
-      "src/buildInfo.json"
+      "src/buildInfo.json",
+      "THIRD_PARTY_NOTICES.md"
     ],
     "asar": true,
     "asarUnpack": [
@@ -115,8 +116,10 @@
     "uiohook-napi": "^1.5.5"
   },
   "devDependencies": {
+    "compromise": "^14.21.0",
     "electron": "^33.0.0",
-    "electron-builder": "^25.0.0"
+    "electron-builder": "^25.0.0",
+    "wordlist-english": "^1.2.1"
   },
   "author": "John Phelps"
 }

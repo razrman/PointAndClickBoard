@@ -146,6 +146,26 @@
       <div id="numpad" class="grid"></div>
     </div>
   </div>
+  <div id="editor-panel" hidden>
+    <div id="ed-sugbar">
+      <button id="ed-prev" class="ed-page" title="Previous suggestions">&#9664;</button>
+      <div id="ed-sugs"></div>
+      <button id="ed-next" class="ed-page" title="More suggestions">&#9654;</button>
+    </div>
+    <div id="ed-body">
+      <div id="ed-text" title="Built-in text editor"></div>
+      <div id="ed-actions">
+        <button id="ed-send" class="tb-btn primary" title="Type the text into the app you were using, one key at a time">Send</button>
+        <button id="ed-selall" class="tb-btn" title="Select all the text">Select All</button>
+        <button id="ed-copy" class="tb-btn" title="Copy the selection (or all the text) to the clipboard">Copy</button>
+        <button id="ed-paste" class="tb-btn" title="Paste the clipboard into the editor">Paste</button>
+        <button id="ed-undo" class="tb-btn" title="Undo">Undo</button>
+        <button id="ed-clear" class="tb-btn" title="Clear the editor">Clear</button>
+      </div>
+    </div>
+    <div id="ed-status"></div>
+  </div>
+  <button id="editor-toggle" title="Show the text editor" aria-expanded="false">&#9662; Text editor</button>
   <div id="notice" hidden></div>
   <div id="resize-grip" title="Drag to resize"></div>
   <script src="../src/layouts.js"></script>
@@ -157,6 +177,11 @@
   <script src="renderer.js"></script>
   <script src="windows.js"></script>
   <script src="phys.js"></script>
+  <script src="../src/editorModel.js"></script>
+  <script src="../src/lexiconData.js"></script>
+  <script src="../src/collocations.js"></script>
+  <script src="../src/predictor.js"></script>
+  <script src="editor.js"></script>
 </body>
 </html>
 

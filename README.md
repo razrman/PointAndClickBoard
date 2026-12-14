@@ -17,6 +17,7 @@ A small always-on-top virtual keyboard for **Windows, macOS and Linux (X11)**, b
 - [Clipboard history](#clipboard-history)
 - [Calculator and paper tape](#calculator-and-paper-tape)
 - [Password generator](#password-generator)
+- [Built-in text editor](#built-in-text-editor)
 - [Moving, resizing and scaling](#moving-resizing-and-scaling)
 - [Window switcher sidebar](#window-switcher-sidebar)
 - [Physical-key animation](#physical-key-animation)
@@ -131,6 +132,42 @@ The **Gen Password** key on the symbols layout opens the generator: length 8-64 
 
 ![Password generator](docs/7-password-generator.png)
 
+## Built-in text editor
+
+The **▾ Text editor** bar along the bottom edge of the keyboard works like the side expansion buttons: click it to open a text editor under the keys, and click **▴ Text editor** to close it. The window grows upward, so its bottom edge stays put. **Panels > Text Editor (bottom)** in the gear menu does the same. The text and whether the panel is open are remembered between launches.
+
+![The built-in editor with word suggestions](docs/osk-120-1-suggestions.png)
+
+**Where keys go.** Opening the editor switches the keyboard to **Active mode** (orange outline and **Active** button) and sends the on-screen keys into the editor. Because Active mode can take focus, typing on the physical keyboard goes into the editor too. Closing the editor puts back the mode you were in before, so if you were in Typing mode, focus returns to the app you were using. The rule is simple: keys go to the editor while it is open in Active mode, and to the other app in Typing mode. The line under the editor always says which (**Keys → editor (Active mode)** or **Typing mode: keys go to the app**). Tap the text to switch back to typing into the editor. While the calculator is open, the editor is hidden and keys work as usual.
+
+In the editor, the shortcut row (**Undo, Cut, Copy, Paste, Select All**) and the Cmd/Ctrl combinations (A, C, X, V, Z) work on the editor's text. Arrow keys, Home/End and Page Up/Down move the caret (add Shift to select), Return starts a new line, and a clipboard-history **Paste** inserts that entry into the editor. Click in the text to place the caret, drag to select, and double-click to select a word.
+
+**Word suggestions.** The row above the editor offers up to 24 words. Tap one to finish the word you are typing, or replace it, and add a space. Use **◀ ▶** (or scroll sideways) to page through more. After a space, it suggests the next word. Suggestions are capitalized at the start of a sentence.
+
+Ranking is fully offline, with no network calls, and uses the sentence so far, not just the letters typed:
+
+- **Word frequency** from a word list and counts from public-domain books.
+- **Word pairs** (bigrams): how often a word follows the previous one.
+- **Grammar**: a small part-of-speech tagger reads the sentence and predicts what comes next (noun, past-tense verb, adverb, ...). After *"The two dogs barked f"* it expects an adverb, so **fiercely, furiously, frantically, ferociously** come first.
+- **Agreement**: a plural subject prefers plural verb forms (*the dogs were*, *they run*), a singular one prefers singular forms (*she was*, *she runs*). *a/an* and *two/one* agree with the next word (*buy a new...*, *buy an old...*).
+- **Collocations**: a short hand-written list of verbs and the adverbs that usually go with them (*barked → ferociously*).
+
+**Sound-alikes.** When the word you typed is not in the dictionary, words that *sound* the same are mixed in, marked **≈** with a dashed outline. They come from **Soundex** after a small spelling clean-up (ph → f, silent gh, silent final e, kn → n, ...), ranked by frequency and edit distance. For example, *fone* gives **phone** and *nite* gives **night**. Plain typos such as *teh → the* are caught too.
+
+![Sound-alike suggestions for "fone"](docs/osk-120-2-soundalike.png)
+
+**Buttons:**
+
+- **Select All** selects all the text.
+- **Copy** copies the selection, or all the text if nothing is selected, to the clipboard and Clipboard history.
+- **Paste** inserts the clipboard.
+- **Undo** undoes the last edit.
+- **Clear** empties the editor.
+
+![Select All and Copy](docs/osk-120-3-select-all-copy.png)
+
+**Send** types the editor's text into the app you were using before the editor opened, as if a person were typing. It gives focus back to that window, switches to Typing mode, and types one key at a time with random 40–150 ms gaps, short extra pauses after spaces and punctuation, and Return for each new line. Capital letters, symbols and Caps Lock are handled the same way as normal key clicks. While it runs, the button reads **Stop**: click it, or press **Esc** on the physical keyboard, to stop. The editor keeps its text after sending.
+
 ## Moving, resizing and scaling
 
 Drag the top bar to move the window. Drag any edge or corner, or the grip in the bottom-right corner, to resize; the keys scale proportionally. **A−** and **A+** step the scale by 10% between 80% and 250%, and the percentage button resets to 125%. Size and position are remembered.
@@ -174,7 +211,7 @@ The **gear** button in the top bar opens the full menu on every OS:
 - **Show / Hide Keyboard**
 - **Active Mode** (switch between Active and Typing mode)
 - **Layout**: Letters (ABC) or Symbols (#+=)
-- **Panels**: Cursor Keys and Numeric Keypad, Window Switcher Sidebar, Clipboard History
+- **Panels**: Cursor Keys and Numeric Keypad, Window Switcher Sidebar, Clipboard History, Text Editor (bottom)
 - **Calculator**: off, Standard, Scientific, Programmer, and Paper Tape
 - **Zoom (full width, bottom third)**, **Bigger**, **Smaller**, **Reset Size**
 - **On-Screen Keyboard Help**, **About On-Screen Keyboard**, **Quit**
@@ -188,7 +225,7 @@ The macOS menu bar (shown in Active mode) has only the standard menus: the app m
 - **Typing mode** (default at launch): the keyboard never takes focus, so its keys type into the app you were using.
 - **Active mode**: the keyboard becomes focusable and comes to the front. On macOS its menu bar appears, and you can type into the keyboard's own fields, such as the calculator or the password generator.
 
-Switch with the **Typing / Active** button in the top bar, the gear menu, or the menu-bar/tray icon menu. Active mode shows an orange outline and an orange **Active** button. Switching back to Typing mode returns focus to the app that was in front.
+Switch with the **Typing / Active** button in the top bar, the gear menu, or the menu-bar/tray icon menu. Opening the [built-in text editor](#built-in-text-editor) switches to Active mode by itself, and closing it puts back the previous mode. Active mode shows an orange outline and an orange **Active** button. Switching back to Typing mode returns focus to the app that was in front.
 
 ![Active mode](docs/guide-active.png)
 
@@ -220,6 +257,8 @@ npm test
 npm start
 npm run dist        # package for the current OS (macOS: dist/On-Screen-Keyboard-<version>-arm64.dmg)
 ```
+
+The editor's word data (`src/lexiconData.js`) is generated and committed. To rebuild it: `sh scripts/fetch-corpus.sh` downloads the public-domain books to `~/Projects/osk-corpus`, then `node scripts/build-lexicon.js` (about a minute; needs the dev dependencies `compromise` and `wordlist-english`).
 
 `npm run dist` writes the build date to `src/buildInfo.json`, which the About window shows as the release date. The macOS build compiles `native/capshelper` with the Xcode Command Line Tools.
 
@@ -297,6 +336,10 @@ Credits:
 
 - Tux, the Linux penguin shown on the Linux Super keys: created by Larry Ewing (lewing@isc.tamu.edu) with The GIMP.
   Source: [Tux.svg on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tux.svg), file `renderer/assets/tux.svg`.
+- Word list for the text editor: **SCOWL** (Spell Checker Oriented Word Lists), sizes 10–50, Copyright 2000-2016 by Kevin Atkinson, via the [wordlist-english](https://github.com/jacksonrayhamilton/wordlist-english) package (MIT). SCOWL is permissively licensed; its copyright and permission notice is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Word frequencies, word pairs and part-of-speech statistics: counted from 68 public-domain books from [Project Gutenberg](https://www.gutenberg.org/). Only counts are shipped, not the texts. The book list is in `scripts/fetch-corpus.sh` and `THIRD_PARTY_NOTICES.md`.
+- Part-of-speech tagging of those books at build time: [compromise](https://github.com/spencermountain/compromise) by Spencer Kelly (MIT). It is a development dependency only and is not shipped in the app.
+- Soundex, the tagger, the ranking, the collocation list and the editor are original code under this app's MIT license.
 
 ## Run
 
@@ -361,5 +404,6 @@ Other scripts:
 - `src/keyCodes.js` physical keycode -> on-screen key id · `src/physKeys.js` global key hook + injected-key filter · `renderer/phys.js` key animation
 - `src/platform.js` OS/modifier mapping · `src/clipboardHistory.js` history + watcher · `src/layouts.js` key layouts ·
   `src/injector.js` nut.js wrapper
+- `src/predictor.js` offline word prediction (Soundex, part-of-speech tagger, ranking) · `src/lexiconData.js` generated word data · `src/collocations.js` verb/adverb pairs · `src/editorModel.js` editor text/caret/selection logic · `src/editorMode.js` editor panel mode and key-routing rules · `src/humanTyper.js` Send timing · `src/frontApp.js` remembers and refocuses the app in front · `renderer/editor.js` editor UI · `scripts/build-lexicon.js` rebuilds the word data
 - `src/trafficLights.js` Mac window dots: layout check and zoom bounds · `src/presence.js` Dock / taskbar / tray menu definitions and tray icon choice · `renderer/assets/trayTemplate*.png` macOS menu-bar template icon · `renderer/assets/tray*.png` Windows/Linux tray icon
 

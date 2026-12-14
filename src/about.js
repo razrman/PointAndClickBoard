@@ -31,6 +31,9 @@ function aboutInfo(root) {
       { name: 'Electron', by: 'OpenJS Foundation and Electron contributors (MIT)' },
       { name: 'nut.js (@nut-tree-fork/nut-js)', by: 'nut-tree (MIT)' },
       { name: 'uiohook-napi', by: 'SnosMe and contributors (MIT)' },
+      { name: 'SCOWL word lists (text editor dictionary)', by: 'Kevin Atkinson (permissive SCOWL license)' },
+      { name: 'Word statistics', by: 'counted from public-domain Project Gutenberg books' },
+      { name: 'compromise (part-of-speech tagging at build time)', by: 'Spencer Kelly (MIT)' },
     ],
   };
 }
