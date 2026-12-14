@@ -15,6 +15,8 @@ const presence = require('./src/presence');
 const TL = require('./src/trafficLights');
 const humanTyper = require('./src/humanTyper');
 const { createFrontApp } = require('./src/frontApp');
+const { createForegroundTracker } = require('./src/foregroundTracker');
+const SEND = require('./src/sendGuard');
 const EDMODE = require('./src/editorMode');
 const { execFile } = require('child_process');
 
@@ -34,6 +36,9 @@ let prevFront = null; // app/window that was in front before the keyboard took f
 let sending = false;
 let sendCancel = false;
 const frontApp = createFrontApp({ platform: process.platform });
+// Windows: follows the window the user picks while the keyboard is in Active mode (see src/foregroundTracker.js).
+const fgTracker = process.platform === 'win32' ? createForegroundTracker({ ownPid: process.pid }) : null;
+let blurSeq = 0;
 let watcher = null;
 let calcMode = null; // null = keyboard, otherwise the calc tab name (programmer needs more height)
 
@@ -201,6 +206,18 @@ function createWindow() {
   updateAspect();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { win.showInactive(); sendScale(); });
+  // macOS/Linux: when the user picks another window while the editor has the keyboard in Active mode, that window is
+  // the new Send target (Windows follows the foreground with fgTracker instead).
+  if (process.platform !== 'win32') {
+    win.on('blur', () => {
+      if (!activeMode || sending) return;
+      const seq = ++blurSeq;
+      setTimeout(async () => {
+        const fr = await frontApp.capture().catch(() => null);
+        if (fr && seq === blurSeq && activeMode && !sending) prevFront = fr;
+      }, 200);
+    });
+  }
   win.webContents.on('did-finish-load', sendScale);
   win.on('resize', onUserResize);
   win.on('moved', scheduleSave);
@@ -425,16 +442,33 @@ async function sendText(text) {
   sending = true;
   sendCancel = false;
   pushSend({ sending: true, done: 0, total: steps.length });
+  let session = null;
+  const hookRunning = () => physWatcher.started;
+  const heldMods = () => physWatcher.heldModifiers();
   try {
-    if (activeMode) await setActiveMode(false);
+    // From here until the end only Send can inject keys (on-screen keys, paste buttons and the like are refused).
+    session = await injector.beginSend();
+    if (activeMode) await setActiveMode(false); // also settles which window the user chose last (prevFront)
     modeBeforeEditor = null; // already back in Typing mode
-    const restored = await frontApp.restore(prevFront);
-    await sleep(450);
     const osCaps = process.platform !== 'darwin' && !!(lockMonitor.state() || {}).caps;
+    // Release every modifier, clear the keyboard's own sticky ones, bring the chosen window to the front and
+    // check that it is there. If that fails nothing is typed.
+    const prep = await SEND.prepare({
+      session: session, frontApp: frontApp, target: prevFront, hookRunning: hookRunning(), heldModifiers: heldMods,
+      sleep: sleep, platform: process.platform,
+      clearSticky: () => { if (win && !win.isDestroyed()) win.webContents.send('mods:clear'); },
+    });
+    if (!prep.ok) {
+      pushSend({ sending: false, error: prep.error });
+      return { error: prep.error };
+    }
+    const restored = true;
+    await sleep(250);
     let last = 0;
+    const typer = SEND.guardedDeps({ session: session, hookRunning: hookRunning(), heldModifiers: heldMods, caps: osCaps });
     const res = await humanTyper.run(steps, {
-      typeText: (ch) => injector.typeText(ch, [], false, osCaps),
-      tapKey: (k) => injector.tapKey(k),
+      typeText: typer.typeText,
+      tapKey: typer.tapKey,
       sleep: sleep,
       cancelled: () => sendCancel,
       progress: (d, t) => { const now = Date.now(); if (now - last > 100 || d === t) { last = now; pushSend({ sending: true, done: d, total: t }); } },
@@ -446,6 +480,11 @@ async function sendText(text) {
     pushSend({ sending: false, error: msg });
     return { error: msg };
   } finally {
+    if (session) {
+      // Whatever happened, leave no modifier down.
+      try { await session.releaseModifiers(hookRunning() ? heldMods() : 'all'); } catch (e) { /* ignore */ }
+      session.end();
+    }
     sending = false;
   }
 }
@@ -855,11 +894,18 @@ async function runEditorDemo(dir) {
     note('clipboardMatches', clipboard.readText() === st.text);
     await shot('osk-120-3-select-all-copy.png');
     if (process.env.OSK_EDITOR_DEMO_SEND === '1') {
+      if (process.env.OSK_EDITOR_DEMO_STICKY === '1') {
+        // Latch Ctrl (double tap = locked), Alt, Win and Shift on the on-screen keyboard, as a user might have left them.
+        const modClick = (m) => js('document.querySelector("#keys [data-mod=' + m + ']").click()');
+        await modClick('ctrl'); await modClick('ctrl'); await modClick('alt'); await modClick('meta');
+        await js('document.querySelector("#keys [data-shift]").click()');
+        note('stickyBeforeSend', await js('document.querySelectorAll("#keys [data-mod].on").length'));
+      }
       await js('document.getElementById("ed-send").click()');
       await sleep(600);
       await shot('osk-120-4-sending.png');
       for (let i = 0; i < 400 && sending; i++) await sleep(100);
-      note('afterSend', { active: activeMode, sending: sending });
+      note('afterSend', { active: activeMode, sending: sending, stickyAfter: await js('document.querySelectorAll("#keys [data-mod].on").length') });
       await sleep(500);
       await shot('osk-120-5-sent.png');
     }
@@ -919,6 +965,12 @@ async function setActiveMode(on) {
     const fr = await frontApp.capture().catch(() => null);
     if (fr) prevFront = fr;
     if (!win || win.isDestroyed() || activeMode) return activeMode;
+    if (fgTracker) fgTracker.start(fr || null); // follow the window the user picks from here on
+  } else if (fgTracker) {
+    // The window the user chose last (not necessarily the one that was in front when Active mode began).
+    const chosen = fgTracker.last();
+    if (chosen) prevFront = chosen;
+    fgTracker.stop();
   }
   activeMode = on;
   try { win.setFocusable(on); } catch (e) { /* ignore */ }
@@ -1022,7 +1074,7 @@ app.whenReady().then(() => {
 // Clicking the Dock icon (macOS) or launching the app again shows the keyboard.
 app.on('activate', () => showKeyboard());
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; if (fgTracker) fgTracker.stop(); });
 
 // The window's close button quits. If the window goes away any other way while the app keeps running, it can
 // still be reached from the tray / menu-bar icon or the Dock, which recreate it.

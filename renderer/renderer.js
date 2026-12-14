@@ -111,6 +111,8 @@
 
   // Modifiers currently held for the next key press.
   function heldMods() { return window.OSK_MODS.active(mods); }
+  // Send starts: forget every sticky or locked Ctrl / Alt / Win / Shift so nothing is latched afterwards.
+  window.osk.onModsClear(function () { window.OSK_MODS.clear(mods); state.shift = false; render(); });
   // Release one-shot modifiers (and the one-shot Shift) after a key was sent.
   function afterKey() {
     var before = heldMods().join(',');

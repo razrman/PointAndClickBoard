@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('osk', {
   editorSend: (text) => ipcRenderer.invoke('editor:send', text),
   editorStop: () => ipcRenderer.invoke('editor:stop'),
   onSendState: (cb) => ipcRenderer.on('editor:sendState', (_e, s) => cb(s)),
+  onModsClear: (cb) => ipcRenderer.on('mods:clear', () => cb()),
   historyText: (id) => ipcRenderer.invoke('history:text', id),
   copyText: (text) => ipcRenderer.invoke('clip:copy', text),
   readClipboard: () => ipcRenderer.invoke('clip:read'),

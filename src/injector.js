@@ -39,22 +39,49 @@ function resolveKey(name) {
 
 // Calls are serialized so fast clicks never interleave.
 let chain = Promise.resolve();
-function enqueue(fn) {
-  const run = chain.then(fn);
+// While Send types into another app, only Send's own session may inject keys: a click on an on-screen key, a
+// clipboard-history paste or anything else that reaches the injector is refused until Send is over.
+let sendToken = null;
+function enqueue(fn, token) {
+  const guard = function () {
+    if (sendToken && token !== sendToken) throw new Error('Send is typing into another app; keys are blocked until it finishes');
+  };
+  const run = chain.then(function () { guard(); return fn(); });
   chain = run.catch(function () {});
   return run;
 }
 
+// Every modifier nut-js knows, left and right.
+const ALL_MODS = ['LeftControl', 'RightControl', 'LeftShift', 'RightShift', 'LeftAlt', 'RightAlt', 'LeftSuper', 'RightSuper'];
+// Modifiers this module has pressed and not yet released (so a failed release can be repeated).
+const pressedByUs = new Set();
+
 // Press modifier keys, run fn, release them (always, even if fn fails).
 async function withModifiers(names, fn) {
   const keys = names.map(resolveKey);
-  if (keys.length) await nut.keyboard.pressKey(...keys);
+  names.forEach(function (n) { pressedByUs.add(n); });
   try {
+    if (keys.length) await nut.keyboard.pressKey(...keys);
     await fn();
   } finally {
-    if (keys.length) await nut.keyboard.releaseKey(...keys.slice().reverse());
+    if (keys.length) {
+      try { await nut.keyboard.releaseKey(...keys.slice().reverse()); names.forEach(function (n) { pressedByUs.delete(n); }); } catch (e) { /* kept in pressedByUs for releaseModifiers */ }
+    }
   }
 }
+
+// Release modifiers: everything this module still holds plus the given nut-js key names ('all' = every modifier).
+function releaseImpl(names, token) {
+  return enqueue(async function () {
+    if (!load()) throw loadError;
+    const list = names === 'all' ? ALL_MODS.slice() : Array.from(new Set(Array.from(pressedByUs).concat(Array.isArray(names) ? names : [])));
+    const keys = list.filter(function (n) { return nut.Key[n] !== undefined; }).map(resolveKey);
+    if (keys.length) await nut.keyboard.releaseKey(...keys);
+    pressedByUs.clear();
+    return list;
+  }, token);
+}
+function releaseModifiers(names) { return releaseImpl(names, undefined); }
 
 function cleanMods(mods) {
   return Array.isArray(mods) ? mods.filter((m) => M.MODS.indexOf(m) >= 0) : [];
@@ -72,7 +99,8 @@ function applyCapsLock(text, capsOn) {
 // mods: list of 'ctrl' | 'alt' | 'meta' held for this input; shift: also hold Shift.
 // Without modifiers the text is typed as-is. With modifiers each character is sent as its physical key
 // (so Ctrl+Shift+T works), pressing the modifiers, tapping the key and releasing them.
-function typeText(text, mods, shift, caps) {
+function typeText(text, mods, shift, caps) { return typeTextImpl(text, mods, shift, caps, undefined); }
+function typeTextImpl(text, mods, shift, caps, token) {
   const held = cleanMods(mods);
   return enqueue(async function () {
     if (!load()) throw loadError;
@@ -92,7 +120,7 @@ function typeText(text, mods, shift, caps) {
       noteInjected(KC.idsForChar(ch).concat(names.map((n) => MOD_IDS[n])).filter((x, i, a) => x && a.indexOf(x) === i));
       await withModifiers(names, async () => { await nut.keyboard.type(resolveKey(m.key)); });
     }
-  });
+  }, token);
 }
 
 const SPECIAL = {
@@ -108,7 +136,8 @@ const SPECIAL = {
   F13: 'F13', F14: 'F14', F15: 'F15', Menu: 'Menu', Clear: 'Clear', NumPadEqual: 'NumPadEqual',
 };
 
-function tapKey(name, mods, shift) {
+function tapKey(name, mods, shift) { return tapKeyImpl(name, mods, shift, undefined); }
+function tapKeyImpl(name, mods, shift, token) {
   const held = cleanMods(mods);
   return enqueue(async function () {
     if (!load()) throw loadError;
@@ -117,7 +146,7 @@ function tapKey(name, mods, shift) {
     const names = M.nutNames(held, !!shift);
     noteInjected([KC.idForName(name)].concat(names.map((n) => MOD_IDS[n])));
     await withModifiers(names, async () => { await nut.keyboard.type(resolveKey(keyName)); });
-  });
+  }, token);
 }
 
 function shortcut(action, platform) {
@@ -132,5 +161,22 @@ function shortcut(action, platform) {
   });
 }
 
-module.exports = { typeText, tapKey, shortcut, status, setInjectionListener, applyCapsLock };
+// Send: from here until end(), only the returned session can inject keys (typed without any modifier).
+async function beginSend() {
+  await chain; // let key presses that were already queued finish first
+  if (sendToken) throw new Error('A Send is already running');
+  const token = {};
+  sendToken = token;
+  return {
+    typeText: function (text, caps) { return typeTextImpl(text, [], false, !!caps, token); },
+    tapKey: function (name) { return tapKeyImpl(name, [], false, token); },
+    releaseModifiers: function (names) { return releaseImpl(names, token); },
+    end: function () { if (sendToken === token) sendToken = null; },
+  };
+}
+function isSending() { return !!sendToken; }
+// Tests only: use a stand-in for nut-js.
+function setNutForTests(fake) { nut = fake; loadError = null; sendToken = null; chain = Promise.resolve(); pressedByUs.clear(); }
+
+module.exports = { typeText, tapKey, shortcut, status, setInjectionListener, applyCapsLock, releaseModifiers, beginSend, isSending, ALL_MODS, setNutForTests };
 
