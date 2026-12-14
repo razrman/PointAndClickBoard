@@ -181,3 +181,42 @@ test('predictor: at most 2 sound-alikes, only for words not in the dictionary', 
   assert.ok(words('fone').includes('phone'));
 });
 
+
+// ---------- 1.2.2: the word-pair count takes precedence ----------
+const LEX = require('../src/lexiconData');
+const LEXW = LEX.words.split(' ');
+function pairCount(prev, w) {
+  const a = LEX.bigrams[prev], wi = LEXW.indexOf(w);
+  if (!a || wi < 0) return 0;
+  for (let k = 0; k < a.length; k += 2) if (a[k] === wi) return a[k + 1];
+  return 0;
+}
+test('predictor 1.2.2: "walked to t" lists "the" first (the pair count beats the to + verb grammar rule)', () => {
+  assert.strictEqual(words('walked to t')[0], 'the');
+  assert.strictEqual(words('He went to t')[0], 'the');
+  assert.strictEqual(words('We need to t')[0], 'the');
+  assert.ok(words('walked to t').includes('take'), 'the verbs are still offered after it');
+  assert.ok(pairCount('to', 'the') > 5 * pairCount('to', 'take'));
+});
+test('predictor 1.2.2: real pair data (seen 3+ times) is ranked by pair count, best first', () => {
+  for (const s of ['walked to t', 'He said t', 'She likes to p', 'She walked into the r', 'I want to g']) {
+    const prev = s.toLowerCase().split(' ').slice(-2)[0];
+    const r = p.suggest(s).map((x) => x.word.toLowerCase());
+    const counts = r.map((w) => pairCount(prev, w)).filter((c) => c >= 3);
+    for (let i = 1; i < counts.length; i++) assert.ok(counts[i] <= counts[i - 1] * 1.25 + 1e-9, s + ': ' + r.join(', ') + ' -> ' + counts.join(', '));
+    // no word without real pair data sits above one that has it
+    const firstThin = r.findIndex((w) => pairCount(prev, w) < 3);
+    if (firstThin >= 0) assert.ok(r.slice(firstThin).every((w) => pairCount(prev, w) < 3), s + ': ' + r.join(', '));
+  }
+});
+test('predictor 1.2.2: grammar still decides when there is no pair data, and the sound-alike and adverb cases are unchanged', () => {
+  assert.strictEqual(pairCount('barked', 'ferociously'), 0);
+  assert.ok(words('The two dogs barked f').slice(0, 4).includes('ferociously'));
+  assert.ok(['fiercely', 'furiously'].includes(words('The two dogs barked f')[0]));
+  assert.strictEqual(words('My fone')[0], 'phone');
+  assert.strictEqual(words('nite')[0], 'night');
+});
+test('predictor 1.2.2: a pair never beats a hard rule (a / an, agreement)', () => {
+  assert.ok(!words('It was a g').some((w) => /^[aeio]/.test(w)), 'a + consonant words only');
+  for (const w of words('The two dogs i')) assert.notStrictEqual(w, 'is');
+});

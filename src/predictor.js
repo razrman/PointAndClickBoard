@@ -4,7 +4,13 @@
 //
 // How a suggestion is ranked (all scores are log-scale and added together):
 //   1. word frequency            how common the word is (corpus counts + SCOWL size tier)
-//   2. word pairs (bigrams)      how often the word follows the previous word in the corpus
+//   2. word pairs (bigrams)      how often the word follows the previous word in the corpus. Since 1.2.2 the pair
+//                                count takes precedence: a candidate seen after the previous word at least
+//                                PAIR_MIN times is ranked above every candidate without real pair data, in
+//                                order of pair count (counts within PAIR_RATIO of each other are a tie that
+//                                the grammar score below decides). Grammar only breaks those ties and ranks
+//                                the candidates that have no (or thin) pair data. A candidate that breaks a
+//                                hard rule (a / an, am / are / is agreement) never gets the precedence.
 //   3. part of speech            a small hidden-Markov tagger reads the sentence so far and predicts which
 //                                part of speech comes next (noun, past-tense verb, adverb, ...); words that
 //                                can be that part of speech score higher
@@ -99,6 +105,12 @@
   // After a space: follower must be at least 5% of the previous word's uses (and seen 3+ times),
   // at least half as likely as the best follower, and at most 3 are shown.
   var NEXT_MAX = 3, NEXT_MIN_PROB = 0.05, NEXT_MIN_COUNT = 3, NEXT_REL = 0.5;
+
+  // Pair precedence (1.2.2): at least PAIR_MIN sightings after the previous word count as real pair data;
+  // pair counts within a factor of PAIR_RATIO of each other are treated as equal.
+  // A pair-ranked candidate is shown only if its count is within PAIR_SPAN of the best pair-ranked one.
+  var PAIR_MIN = 3, PAIR_RATIO = 1.25, PAIR_SPAN = 25;
+  function pairBucket(cnt) { return Math.floor(Math.log(cnt) / Math.log(PAIR_RATIO)); }
 
   var W = { uni: 0.55, bi: 0.9, tag: 1.6, colloc: 4.2, agree: 3.0, article: 5.0, sound: 3.2, soundNorm: 3.0, soundRaw: 0.6, soundSame: 1.5, lambda: 0.65 };
 
@@ -289,8 +301,10 @@
         if (/^VB/.test(tg) || c === P.ctx.length - 1) { var l = collocList(P.ctx[c]); if (l) colls.push(l); }
       }
 
+      var violation = false; // set by score(): the word breaks an explicit a/an or agreement rule
       function score(wi) {
         var w = words[wi];
+        violation = false;
         var pu = freq[wi] / total;
         var s = W.uni * Math.log(pu);
         if (prevMap || (prevFreq && P.prev)) {
@@ -309,27 +323,32 @@
           var pz = wt[wi * NT + T.VBZ], pv = wt[wi * NT + T.VB];
           if (subj === 'p' || subj === 'i' || subj === 'you') {
             s -= W.agree * pz;
-            if (SING_ONLY[w] && !(subj === 'i' && (w === 'am' || w === 'was'))) s -= W.agree + 1;
-            if (subj === 'i' && (w === 'are' || w === 'were')) s -= W.agree;
-            if (subj === 'you' && w === 'am') s -= W.agree;
+            if (SING_ONLY[w] && !(subj === 'i' && (w === 'am' || w === 'was'))) { s -= W.agree + 1; violation = true; }
+            if (subj === 'i' && (w === 'are' || w === 'were')) { s -= W.agree; violation = true; }
+            if (subj === 'you' && w === 'am') { s -= W.agree; violation = true; }
           } else {
             s -= W.agree * pv * (1 - wt[wi * NT + T.NN] * 0.5);
-            if (PLUR_ONLY[w]) s -= W.agree + 1;
+            if (PLUR_ONLY[w]) { s -= W.agree + 1; violation = true; }
             s += 0.5 * pz;
           }
         }
-        if (last === 'a') { if (/^[aeio]/.test(w) || (/^u/.test(w) && !VOWEL_SOUND_EXCEPT.test(w))) s -= W.article; }
-        else if (last === 'an') { if (!/^[aeiou]/.test(w) && !SILENT_H.test(w)) s -= W.article; }
+        if (last === 'a') { if (/^[aeio]/.test(w) || (/^u/.test(w) && !VOWEL_SOUND_EXCEPT.test(w))) { s -= W.article; violation = true; } }
+        else if (last === 'an') { if (!/^[aeiou]/.test(w) && !SILENT_H.test(w)) { s -= W.article; violation = true; } }
         if (last && SING_DET[last]) s -= 2 * wt[wi * NT + T.NNS];
         if (last && PLUR_DET[last]) s -= 2 * wt[wi * NT + T.NN] * (1 - wt[wi * NT + T.NNS]);
         return s;
       }
 
+      var typo = prefix.length >= 2 && !index.has(prefix);
       var cand = new Map();
       function consider(wi, kind, extra) {
         var s = score(wi) + (extra || 0);
         var old = cand.get(wi);
-        if (!old || old.score < s) cand.set(wi, { i: wi, score: s, kind: kind });
+        // Real pair data: seen after the previous word at least PAIR_MIN times, and not against a hard rule.
+        // Not while correcting a misspelling (the typed word is not in the dictionary): there the sound and spelling
+        // match decides, as before.
+        var pc = prevMap && P.prev && !typo ? (prevMap.get(wi) || 0) : 0;
+        if (!old || old.score < s) cand.set(wi, { i: wi, score: s, kind: kind, pair: (pc >= PAIR_MIN && !violation) ? pc : 0 });
       }
       if (prefix) {
         // completions: binary search for the first word with this prefix
@@ -388,14 +407,28 @@
           return { word: w, kind: 'next', score: Math.round(x.prob * 1000) / 1000 };
         });
       }
-      var sorted = Array.from(cand.values()).sort(function (x, y) { return y.score - x.score; });
-      var list = [], sounds = 0, top = null;
+      // Pair precedence: candidates with real pair data first, by pair count (near-equal counts are ties that the
+      // grammar score decides); then everything else by the grammar score.
+      var sorted = Array.from(cand.values()).sort(function (x, y) {
+        if ((x.pair > 0) !== (y.pair > 0)) return x.pair > 0 ? -1 : 1;
+        if (x.pair > 0) {
+          var bx = pairBucket(x.pair), by = pairBucket(y.pair);
+          if (bx !== by) return by - bx;
+        }
+        return y.score - x.score;
+      });
+      var bestScore = -Infinity;
+      sorted.forEach(function (x) { if (x.score > bestScore) bestScore = x.score; });
+      var list = [], sounds = 0;
       for (var li = 0; li < sorted.length && list.length < Math.min(limit, MAX_CANDIDATES); li++) {
         var c = sorted[li], cw = words[c.i];
         if (cw === prefix) continue; // never suggest exactly what is already typed
         if (c.kind === 'soundalike') { if (sounds >= MAX_SOUNDALIKE) continue; }
-        if (top === null) top = c.score;
-        else if (c.score < top - CUTOFF) break;
+        // The first candidate is always shown. Pair-ranked ones must be within PAIR_SPAN of the best pair count;
+        // the others (no real pair data) must be within CUTOFF of the best grammar score.
+        if (list.length && c.score < list[0].score - CUTOFF) continue; // far below the first one: not shown
+        if (c.pair > 0) { if (list.length && list[0].pair > 0 && c.pair * PAIR_SPAN < list[0].pair) continue; }
+        else if (list.length && c.score < bestScore - CUTOFF) continue;
         if (c.kind === 'soundalike') sounds++;
         list.push(c);
       }
