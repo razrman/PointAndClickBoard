@@ -6,6 +6,7 @@ A small always-on-top virtual keyboard for **Windows, macOS and Linux (X11)**, b
 
 ## Contents
 
+- [Installing](#installing)
 - [Install on macOS](#install-on-macos-dmg)
 - [Install on Windows](#install-on-windows-x64)
 - [First launch](#first-launch)
@@ -31,10 +32,16 @@ A small always-on-top virtual keyboard for **Windows, macOS and Linux (X11)**, b
 - [Stable local signing on macOS](#stable-local-signing-on-macos-keeps-permissions-across-updates)
 - [License and credits](#license-and-credits)
 
+## Installing
+
+- **Downloads:** the installers will be available from the repo's [GitHub Releases](https://github.com/razrman/PointAndClickBoard/releases) page.
+- **macOS:** the app is signed only with a local certificate and isn't notarized, so the first launch of each downloaded version is blocked. Open **System Settings → Privacy & Security** and click **Open Anyway** once; after that it opens normally. When prompted, grant **Accessibility** (needed for typing) and **Input Monitoring** (needed to animate the physical keys).
+- **Windows:** the installer is unsigned, so SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+
 ## Install on macOS (DMG)
 
-1. Open **On-Screen-Keyboard-1.1.5-arm64.dmg** and drag **On-Screen Keyboard** to **Applications**.
-2. First launch: in Applications, **right-click** the app, choose **Open**, then **Open** again. The app is signed with a local self-signed certificate and is not notarized, so a normal double-click is refused the first time.
+1. Open **On-Screen-Keyboard-<version>-arm64.dmg** and drag **On-Screen Keyboard** to **Applications**.
+2. First launch of each downloaded version: double-click the app; macOS blocks it because the app is signed with a local self-signed certificate and is not notarized. Open **System Settings → Privacy & Security** and click **Open Anyway** once. After that it opens normally.
 3. Allow **On-Screen Keyboard** in **System Settings > Privacy & Security > Accessibility** (typing and raising windows), **Screen & System Audio Recording** (window thumbnails) and **Input Monitoring** (animating the physical keys). The app asks for Accessibility on first launch.
 4. Quit and reopen the app.
 
@@ -294,7 +301,7 @@ the login keychain. Its designated requirement is
 
 which stays the same for every build signed with that certificate, so permissions granted to 1.1.2 carry over to
 later versions. After installing 1.1.2 the permissions have to be granted one last time. The certificate does not
-need to be trusted, and Gatekeeper still asks for right-click > **Open** on first launch, as before.
+need to be trusted, and Gatekeeper still blocks the first launch of each downloaded version: allow it with **Open Anyway** in **System Settings → Privacy & Security** (see [Installing](#installing)).
 
 How it works: `scripts/adhoc-sign.js` (the electron-builder `afterPack` hook) looks for the "OSK Local Signing"
 identity with `security find-identity -p codesigning` and signs every Mach-O file, every nested bundle (Electron

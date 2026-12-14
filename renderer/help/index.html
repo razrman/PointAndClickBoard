@@ -13,6 +13,7 @@ a{color:#0a58ca}</style></head><body><main>
 <figure><img alt="The Mac layout" src="guide-mac.png"></figure>
 <h2 id="contents">Contents</h2>
 <ul>
+<li><a href="#installing">Installing</a></li>
 <li><a href="#install-on-macos-dmg">Install on macOS</a></li>
 <li><a href="#install-on-windows-x64">Install on Windows</a></li>
 <li><a href="#first-launch">First launch</a></li>
@@ -38,10 +39,16 @@ a{color:#0a58ca}</style></head><body><main>
 <li><a href="#stable-local-signing-on-macos-keeps-permissions-across-updates">Stable local signing on macOS</a></li>
 <li><a href="#license-and-credits">License and credits</a></li>
 </ul>
+<h2 id="installing">Installing</h2>
+<ul>
+<li><strong>Downloads:</strong> the installers will be available from the repo's <a href="https://github.com/razrman/PointAndClickBoard/releases">GitHub Releases</a> page.</li>
+<li><strong>macOS:</strong> the app is signed only with a local certificate and isn't notarized, so the first launch of each downloaded version is blocked. Open <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong> once; after that it opens normally. When prompted, grant <strong>Accessibility</strong> (needed for typing) and <strong>Input Monitoring</strong> (needed to animate the physical keys).</li>
+<li><strong>Windows:</strong> the installer is unsigned, so SmartScreen may show "Windows protected your PC". Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+</ul>
 <h2 id="install-on-macos-dmg">Install on macOS (DMG)</h2>
 <ol>
-<li>Open <strong>On-Screen-Keyboard-1.1.5-arm64.dmg</strong> and drag <strong>On-Screen Keyboard</strong> to <strong>Applications</strong>.</li>
-<li>First launch: in Applications, <strong>right-click</strong> the app, choose <strong>Open</strong>, then <strong>Open</strong> again. The app is signed with a local self-signed certificate and is not notarized, so a normal double-click is refused the first time.</li>
+<li>Open <strong>On-Screen-Keyboard-&lt;version&gt;-arm64.dmg</strong> and drag <strong>On-Screen Keyboard</strong> to <strong>Applications</strong>.</li>
+<li>First launch of each downloaded version: double-click the app; macOS blocks it because the app is signed with a local self-signed certificate and is not notarized. Open <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong> once. After that it opens normally.</li>
 <li>Allow <strong>On-Screen Keyboard</strong> in <strong>System Settings &gt; Privacy &amp; Security &gt; Accessibility</strong> (typing and raising windows), <strong>Screen &amp; System Audio Recording</strong> (window thumbnails) and <strong>Input Monitoring</strong> (animating the physical keys). The app asks for Accessibility on first launch.</li>
 <li>Quit and reopen the app.</li>
 </ol>
@@ -215,7 +222,7 @@ npm run dist        # package for the current OS (macOS: dist/On-Screen-Keyboard
 <p>The app has no Apple Developer ID. Earlier DMGs were <strong>ad-hoc signed</strong>, and an ad-hoc signature's designated requirement is the code hash, which changes on every build. macOS ties Accessibility, Screen &amp; System Audio Recording and Input Monitoring to that requirement, so each update looked like a new app and the permissions stopped matching (even though Settings still showed the old entry as on).</p>
 <p>Since 1.1.2 the macOS build is signed with a self-signed code-signing certificate called <strong>OSK Local Signing</strong> in the login keychain. Its designated requirement is</p>
 <p>identifier "com.razrman.onscreenkeyboard" and certificate root = H"&lt;SHA-1 of the certificate&gt;"</p>
-<p>which stays the same for every build signed with that certificate, so permissions granted to 1.1.2 carry over to later versions. After installing 1.1.2 the permissions have to be granted one last time. The certificate does not need to be trusted, and Gatekeeper still asks for right-click &gt; <strong>Open</strong> on first launch, as before.</p>
+<p>which stays the same for every build signed with that certificate, so permissions granted to 1.1.2 carry over to later versions. After installing 1.1.2 the permissions have to be granted one last time. The certificate does not need to be trusted, and Gatekeeper still blocks the first launch of each downloaded version: allow it with <strong>Open Anyway</strong> in <strong>System Settings → Privacy &amp; Security</strong> (see <a href="#installing">Installing</a>).</p>
 <p>How it works: <code>scripts/adhoc-sign.js</code> (the electron-builder <code>afterPack</code> hook) looks for the "OSK Local Signing" identity with <code>security find-identity -p codesigning</code> and signs every Mach-O file, every nested bundle (Electron helpers, frameworks, <code>native/capshelper</code>) and then the app itself with it, inside-out. If the identity is missing it falls back to ad-hoc signing. <code>build.mac.identity</code> is <code>null</code> so electron-builder does not re-sign afterwards. Set <code>OSK_SIGN_IDENTITY=adhoc</code> to force ad-hoc signing, or <code>OSK_SIGN_IDENTITY=&lt;SHA-1&gt;</code> to pick another identity. Windows and Linux builds are not affected.</p>
 <p>Check a build:</p>
 <pre><code>codesign -dv --verbose=2 &quot;/Applications/On-Screen Keyboard.app&quot;   # Authority=OSK Local Signing
