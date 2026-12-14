@@ -24,6 +24,7 @@ A small always-on-top virtual keyboard for **Windows, macOS and Linux (X11)**, b
 - [Physical-key animation](#physical-key-animation)
 - [Dock, taskbar and menu-bar icons](#dock-taskbar-and-menu-bar-icons)
 - [Mac window dots](#mac-window-dots)
+- [PC window buttons](#pc-window-buttons)
 - [Gear menu](#gear-menu)
 - [Typing mode and Active mode](#typing-mode-and-active-mode)
 - [About and Help](#about-and-help)
@@ -47,7 +48,7 @@ A small always-on-top virtual keyboard for **Windows, macOS and Linux (X11)**, b
 
 An installed app is better than `npm start`: when started with `npm start`, macOS checks the permissions of the plain Electron bundle (or of the terminal that launched it).
 
-On Windows use the NSIS installer or the portable `.exe`; on Linux the AppImage or `.deb`.
+On Windows use the NSIS installer; on Linux the AppImage or `.deb`.
 
 ## Install on Windows (x64)
 
@@ -56,13 +57,13 @@ On Windows use the NSIS installer or the portable `.exe`; on Linux the AppImage 
 1. Copy the `.exe` to the PC (USB stick, shared folder, or a download from another machine on your network).
 2. Double-click it. The installer is **not code-signed**, so Windows SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
 3. Choose the install folder (or accept the default) and finish. A silent install is also possible: `On-Screen-Keyboard-Setup-<version>-x64.exe /S`.
-4. Start **On-Screen Keyboard** from the Start Menu or desktop shortcut. It shows the PC layout, a tray icon and a taskbar entry (pinnable). The gear menu and the X button are at the upper right.
+4. Start **On-Screen Keyboard** from the Start Menu or desktop shortcut. It shows the PC layout, a tray icon and a taskbar entry (pinnable). The gear is on the left, right after the app name, and the **– □ ✕** window buttons are at the upper right.
 
 Notes: apps running as Administrator ignore input from a normal-privilege process, so run the keyboard elevated to type into them. Build the installer on any OS with `npm run dist:win` (output in `dist/`); it uses the Windows x64 prebuilt native modules (uiohook-napi, libnut) and leaves the macOS build config alone. An MSI was not built.
 
 ## First launch
 
-The keyboard opens near the bottom of the screen. Drag its top bar to move it. Click a key and the character goes to the app in front. The top bar holds, from left to right on the Mac layout: the three window dots, the gear menu, the title, the lock lights, the size buttons (**A−**, **125%**, **A+**), **Keys** (physical-key animation), **Calc**, **Clipboard**, the **Typing / Active** mode button and the **i** (About) button. On Windows and Linux the gear is at the upper right, next to the **✕** button.
+The keyboard opens near the bottom of the screen. Drag its top bar to move it. Click a key and the character goes to the app in front. The top bar holds, from left to right on the Mac layout: the three window dots, the gear menu, the title, the lock lights, the size buttons (**A−**, **125%**, **A+**), **Keys** (physical-key animation), **Calc**, **Clipboard**, the **Typing / Active** mode button and the **i** (About) button. On the PC layout (Windows and Linux) the top bar holds, from left to right: the title, the gear menu right after it, the lock lights and the other buttons, and **– □ ✕** at the right. There is no **i** (About) button on the PC layout; About is in the gear menu.
 
 ## Typing: letters and symbols
 
@@ -149,13 +150,13 @@ The **▾ Text editor** bar along the bottom edge of the keyboard works like the
 
 In the editor, the shortcut row (**Undo, Cut, Copy, Paste, Select All**) and the Cmd/Ctrl combinations (A, C, X, V, Z) work on the editor's text. Arrow keys, Home/End and Page Up/Down move the caret (add Shift to select), Return starts a new line, and a clipboard-history **Paste** inserts that entry into the editor. Click in the text to place the caret, drag to select, and double-click to select a word.
 
-**Word suggestions.** While you are typing a word, the row above the editor offers at most 5 words, and usually only 1 to 3 when the context is clear. Tap one to finish the word you are typing, or replace it, and add a space. Words are ranked mainly by how often they follow the previous word in the bundled books, backed off to plain word frequency, with grammar and agreement as smaller adjustments, so common articles and small words can appear when they are likely (for example *the* in *walked to t*). Candidates that score well below the best one are left out, and the word exactly as typed is never offered. After a space, the row shows next-word suggestions only when a word often follows the previous word, for example *the* and *be* after *Walked to *; at most 3 are shown, with a stricter cut-off. The row stays empty (it keeps its height) in an empty editor, at the start of a line, and after a space when no word is a strong follower. While you type a word that is not in the dictionary, up to 2 sound-alike fixes (marked with ≈) can appear, for example *phone* for *fone*. Suggestions are capitalized at the start of a sentence. When suggestions show, the first one starts highlighted and marked with a small ↵ hint. **Tab** (the on-screen Tab key or the physical one) moves the highlight to the next word, cycling around, and Shift+Tab moves it back. **Enter** uses the highlighted word, just as if you tapped it, so Enter alone takes the first word. Typing a letter carries on with the word and moves the highlight back to the first one. Press **Esc** (the on-screen esc key or the physical one) to clear the suggestion row; after that, or whenever the row is empty, Tab inserts a real tab and Enter starts a new line as usual. the suggestions come back when you type the next letter. While a Send is running, Esc cancels the Send instead.
+**Word suggestions.** While you are typing a word, the row above the editor offers at most 5 words, and usually only 1 to 3 when the context is clear. Tap one to finish the word you are typing, or replace it, and add a space. Since 1.2.2 a word that the bundled books show after the previous word at least 3 times comes before words without that real word-pair data, so common articles and small words can appear when they are likely (for example *the* in *walked to t*). Candidates that score well below the best one are left out, and the word exactly as typed is never offered. After a space, the row shows next-word suggestions only when a word often follows the previous word, for example *the* and *be* after *Walked to *; at most 3 are shown, with a stricter cut-off. The row stays empty (it keeps its height) in an empty editor, at the start of a line, and after a space when no word is a strong follower. While you type a word that is not in the dictionary, up to 2 sound-alike fixes (marked with ≈) can appear, for example *phone* for *fone*. Suggestions are capitalized at the start of a sentence. When suggestions show, the first one starts highlighted and marked with a small ↵ hint. **Tab** (the on-screen Tab key or the physical one) moves the highlight to the next word, cycling around, and Shift+Tab moves it back. **Enter** uses the highlighted word, just as if you tapped it, so Enter alone takes the first word. Typing a letter carries on with the word and moves the highlight back to the first one. Press **Esc** (the on-screen esc key or the physical one) to clear the suggestion row; after that, or whenever the row is empty, Tab inserts a real tab and Enter starts a new line as usual. The suggestions come back when you type the next letter. While a Send is running, Esc cancels the Send instead.
 
 Ranking is fully offline, with no network calls, and uses the sentence so far, not just the letters typed:
 
 - **Word frequency** from a word list and counts from public-domain books.
-- **Word pairs** (bigrams): how often a word follows the previous one.
-- **Grammar**: a small part-of-speech tagger reads the sentence and predicts what comes next (noun, past-tense verb, adverb, ...). After *"The two dogs barked f"* it expects an adverb, so **fiercely, furiously, frantically, ferociously** come first.
+- **Word pairs** (bigrams): how often a word follows the previous one. Since 1.2.2 the pair count takes precedence: a candidate seen after the previous word at least 3 times is ranked above every candidate without real pair data, in order of pair count. Pair counts within 25% of each other count as a tie, which grammar decides. A candidate that breaks an *a/an* or agreement rule does not get this precedence, and neither does a misspelling being corrected, where the sound and spelling match decides as before.
+- **Grammar**: ranks the candidates that have no real pair data, and decides ties between pair counts within 25%. A small part-of-speech tagger reads the sentence and predicts what comes next (noun, past-tense verb, adverb, ...). After *"The two dogs barked f"* it expects an adverb, so **fiercely, furiously, frantically, ferociously** come first.
 - **Agreement**: a plural subject prefers plural verb forms (*the dogs were*, *they run*), a singular one prefers singular forms (*she was*, *she runs*). *a/an* and *two/one* agree with the next word (*buy a new...*, *buy an old...*).
 - **Collocations**: a short hand-written list of verbs and the adverbs that usually go with them (*barked → ferociously*).
 
@@ -173,7 +174,7 @@ Ranking is fully offline, with no network calls, and uses the sentence so far, n
 
 ![Select All and Copy](docs/osk-120-3-select-all-copy.png)
 
-**Send** types the editor's text into the app you were using before the editor opened, as if a person were typing. It gives focus back to that window, switches to Typing mode, and types one key at a time with random 40–150 ms gaps, short extra pauses after spaces and punctuation, and Return for each new line. Capital letters, symbols and Caps Lock are handled the same way as normal key clicks. While it runs, the button reads **Stop**: click it, or press **Esc** on the physical keyboard, to stop. The editor keeps its text after sending.
+**Send** types the editor's text, as if a person were typing, into the window you selected last: the other window that was in front most recently, not necessarily the one that was in front when the editor opened. On Windows a small helper follows which window comes to the front while the keyboard is in Active mode; on macOS and Linux the keyboard notes the window you switch to. Send switches to Typing mode, brings that window to the front and checks that it really is in front. If it cannot bring it to the front, or there is no window to type into, nothing is typed and the line under the editor shows the error (for example **Send failed: Could not bring the target window to the front, so nothing was typed.**). Before typing, Send releases every modifier key (Ctrl, Shift, Alt, Win/Cmd, left and right) and clears the keyboard's own latched or locked Ctrl/Alt/Win/Shift, and it releases any modifier that is down again before each character, so a letter cannot turn into a shortcut. While Send runs, on-screen keys, shortcut buttons and clipboard-history pastes are blocked, so nothing else is typed into the app. It then types one key at a time with random 40–150 ms gaps, short extra pauses after spaces and punctuation, and Return for each new line. Capital letters, symbols and Caps Lock are handled the same way as normal key clicks. While it runs, the button reads **Stop**: click it, or press **Esc** on the physical keyboard, to stop. The editor keeps its text after sending.
 
 ## Moving, resizing and scaling
 
@@ -255,7 +256,7 @@ Switch with the **Typing / Active** button in the top bar or the menu-bar/tray i
 
 ## About and Help
 
-The **i** button in the top bar, **About On-Screen Keyboard** in the gear menu, and the macOS app menu open the About window: app icon, name, version, release date, © 2026 John Phelps, the MIT License, the GitHub link and credits. Its **Help** button opens this guide inside the app, with screenshots, and works offline.
+The **i** button in the top bar (Mac layout only; the PC layout has no **i** button), **About On-Screen Keyboard** in the gear menu, and the macOS app menu open the About window: app icon, name, version, release date, © 2026 John Phelps, the MIT License, the GitHub link and credits. Its **Help** button opens this guide inside the app, with screenshots, and works offline.
 
 ![About window](docs/guide-about.png)
 
@@ -267,6 +268,7 @@ The **i** button in the top bar, **About On-Screen Keyboard** in the gear menu, 
 - **Keys do nothing on macOS**: allow Accessibility.
 - **Window thumbnails are empty**: allow Screen & System Audio Recording, then restart.
 - **Physical keys are not animated**: allow Input Monitoring.
+- **Send types into the wrong app**: click the window you want the text to go into (so it is the window you selected last), then press **Send** again.
 - **Linux Wayland**: key injection only reaches XWayland apps; use an X11 session for full coverage.
 - **Windows apps running as Administrator** ignore input from a normal-privilege keyboard; run the keyboard elevated.
 
@@ -379,7 +381,7 @@ Other scripts:
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (platform/modifier mapping, clipboard history, layouts) |
+| `npm test` | 207 unit tests covering layouts and layout styles, platform and modifier mapping, lock lights and Caps Lock, clipboard history, the calculator, password generator and paper tape, scaling, the Mac window dots and PC title bar, the window switcher, Dock/tray presence, About, the built-in editor, the word predictor and Send |
 | `npm run screenshots` | Launches the app and saves PNGs of each layout, the history dropdown the expanded cursor/numpad panel, the password generator and each calculator tab to `./screenshots` |
 | `npm run switcher-test [App]` | Lists the real desktop windows through the switcher (app names only), raises one window of the given app and, on macOS, checks that app became frontmost |
 | `npm run inject-test` | macOS only: types into TextEdit through the injector and reads it back (needs Accessibility) |
@@ -389,7 +391,7 @@ Other scripts:
 ### Per-OS notes
 
 - **macOS**: `npm start`, or `npm run dist:mac` for a `.dmg`. The window is a non-activating panel.
-- **Windows**: `npm start`, or `npm run dist:win` for an NSIS installer and a portable `.exe`. The window uses the
+- **Windows**: `npm start`, or `npm run dist:win` for an NSIS installer. The window uses the
   `toolbar` type with `focusable: false` (WS_EX_NOACTIVATE). Apps running as Administrator ignore input from a
   normal-privilege process; run the keyboard elevated to type into them.
 - **Linux**: `npm start`, or `npm run dist:linux` for an AppImage and a `.deb`. nut.js needs the X11 development
@@ -428,6 +430,6 @@ Other scripts:
 - `src/keyCodes.js` physical keycode -> on-screen key id · `src/physKeys.js` global key hook + injected-key filter · `renderer/phys.js` key animation
 - `src/platform.js` OS/modifier mapping · `src/clipboardHistory.js` history + watcher · `src/layouts.js` key layouts ·
   `src/injector.js` nut.js wrapper
-- `src/predictor.js` offline word prediction (Soundex, part-of-speech tagger, ranking) · `src/lexiconData.js` generated word data · `src/collocations.js` verb/adverb pairs · `src/editorModel.js` editor text/caret/selection logic · `src/editorMode.js` editor panel mode and key-routing rules · `src/humanTyper.js` Send timing · `src/frontApp.js` remembers and refocuses the app in front · `renderer/editor.js` editor UI · `scripts/build-lexicon.js` rebuilds the word data
+- `src/predictor.js` offline word prediction (Soundex, part-of-speech tagger, ranking) · `src/lexiconData.js` generated word data · `src/collocations.js` verb/adverb pairs · `src/editorModel.js` editor text/caret/selection logic · `src/editorMode.js` editor panel mode and key-routing rules · `src/humanTyper.js` Send timing · `src/frontApp.js` remembers the previous app and brings a window to the front, checking it is there · `src/foregroundTracker.js` Windows: follows the window the user chose last · `src/sendGuard.js` Send rules: release modifiers, verify the target, block other keys · `renderer/editor.js` editor UI · `scripts/build-lexicon.js` rebuilds the word data
 - `src/trafficLights.js` Mac window dots: layout check and zoom bounds · `src/presence.js` Dock / taskbar / tray menu definitions and tray icon choice · `renderer/assets/trayTemplate*.png` macOS menu-bar template icon · `renderer/assets/tray*.png` Windows/Linux tray icon
 
