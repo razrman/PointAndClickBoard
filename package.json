@@ -117,8 +117,8 @@
   },
   "devDependencies": {
     "compromise": "^14.21.0",
-    "electron": "^33.0.0",
-    "electron-builder": "^25.0.0",
+    "electron": "^42.11.16",
+    "electron-builder": "^26.18.0",
     "wordlist-english": "^1.2.1"
   },
   "author": "John Phelps",
