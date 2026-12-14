@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const GITHUB_URL = 'https://github.com/razrman/LocalAICodingTests';
+const GITHUB_URL = 'https://github.com/razrman/PointAndClickBoard';
 
 function readJson(p) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; }

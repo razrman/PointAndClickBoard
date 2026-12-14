@@ -121,5 +121,13 @@
     "electron-builder": "^25.0.0",
     "wordlist-english": "^1.2.1"
   },
-  "author": "John Phelps"
+  "author": "John Phelps",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/razrman/PointAndClickBoard.git"
+  },
+  "homepage": "https://github.com/razrman/PointAndClickBoard#readme",
+  "bugs": {
+    "url": "https://github.com/razrman/PointAndClickBoard/issues"
+  }
 }

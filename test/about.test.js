@@ -14,7 +14,7 @@ test('About data has the version from package.json and a release date', () => {
   assert.match(d.releaseDate, /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
   assert.strictEqual(d.copyright, '\u00a9 2026 John Phelps');
   assert.strictEqual(d.license, 'MIT License');
-  assert.strictEqual(d.github, 'https://github.com/razrman/LocalAICodingTests');
+  assert.strictEqual(d.github, 'https://github.com/razrman/PointAndClickBoard');
   assert.strictEqual(GITHUB_URL, d.github);
   const names = d.credits.map((c) => c.name + ' ' + c.by).join(' | ');
   for (const n of ['Larry Ewing', 'Electron', 'nut-js', 'uiohook-napi']) assert.ok(names.includes(n), n);

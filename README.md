@@ -268,7 +268,7 @@ The **i** button in the top bar, **About On-Screen Keyboard** in the gear menu, 
 Requires Node.js 18+.
 
 ```bash
-cd onscreen-keyboard
+cd PointAndClickBoard
 npm install
 npm test
 npm start
@@ -363,7 +363,7 @@ Credits:
 Requires Node.js 18+.
 
 ```bash
-cd onscreen-keyboard
+cd PointAndClickBoard
 npm install
 npm start
 ```
