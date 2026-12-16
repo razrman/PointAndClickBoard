@@ -2,8 +2,15 @@
 html, body { margin: 0; height: 100%; background: #1b1c21; color: #e8e8ee; font: 14px -apple-system, "Segoe UI", Ubuntu, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
 body { display: flex; flex-direction: column; border: 1px solid #3a3c46; }
 button { font: inherit; color: inherit; cursor: pointer; }
-#titlebar { -webkit-app-region: drag; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px; background: #25262d; flex: none; }
-#title { font-weight: 600; flex: 1; }
+#titlebar { -webkit-app-region: drag; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 8px; min-height: 34px; padding: 3px 8px 3px 12px; background: #25262d; flex: none; }
+#titlebar > * { flex: none; }
+#titlebar #title { flex: 1 1 auto; }
+.type-to { display: inline-flex; align-items: center; gap: 5px; -webkit-app-region: no-drag; }
+#type-to-label { font-size: 12px; color: #b9bed0; white-space: nowrap; }
+#mode-target { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.seg-opt { white-space: nowrap; }
+#title { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#platform-tag { white-space: nowrap; }
 #platform-tag { font-size: 12px; color: #9aa0b4; }
 .tb-btn { -webkit-app-region: no-drag; background: #34363f; border: 1px solid #484b57; border-radius: 6px; padding: 3px 10px; }
 .tb-btn:hover { background: #41444f; }
@@ -277,9 +284,12 @@ body.active-mode #titlebar { background: #3a2c1e; }
 #editor-toggle { flex: none; height: 16px; margin: 0 8px 2px; padding: 0; background: #2b2d36; border: 1px solid #484b57; border-radius: 6px; font-size: 10px; line-height: 14px; color: #c9ccda; }
 #editor-toggle:hover { background: #3d4f80; color: #fff; }
 #editor-toggle[aria-expanded="true"] { background: #3d4f80; }
-#editor-panel { flex: none; height: 170px; display: flex; flex-direction: column; gap: 4px; padding: 2px 8px 4px; border-top: 1px solid #3a3c46; }
+#editor-panel { flex: none; height: 132px; display: flex; flex-direction: column; gap: 4px; padding: 2px 8px 4px; border-top: 1px solid #3a3c46; }
 #editor-panel[hidden] { display: none; }
-#ed-sugbar { flex: none; display: flex; align-items: stretch; gap: 4px; height: 34px; }
+#ed-sugbar { flex: none; display: flex; align-items: stretch; gap: 4px; height: 34px; padding: 2px 8px 0; }
+#ed-sugbar[hidden] { display: none; }
+#ed-sugs:empty::before { content: "Suggestions"; align-self: center; color: #555a6e; font-size: 12px; padding-left: 6px; }
+#ed-sugbar.for-app .ed-sug { cursor: pointer; }
 .ed-page { flex: none; width: 26px; background: #2b2d36; border: 1px solid #484b57; border-radius: 6px; padding: 0; font-size: 11px; color: #c9ccda; }
 .ed-page:disabled { opacity: 0.3; }
 #ed-sugs { flex: 1; min-width: 0; display: flex; gap: 5px; overflow-x: auto; overflow-y: hidden; scroll-behavior: smooth; scrollbar-width: none; }
@@ -317,3 +327,29 @@ body.pc-titlebar #platform-tag { flex: 1; }
 /* First suggestion: what Tab accepts (1.2.1) */
 .ed-sug.first { border-color: #7aa2ff; background: #343c58; box-shadow: inset 0 0 0 1px rgba(122, 162, 255, 0.45); }
 .ed-tabhint { margin-left: 6px; padding: 0 4px; border: 1px solid #6d7aa8; border-radius: 4px; font-size: 9px; line-height: 13px; color: #b9c6f0; vertical-align: middle; opacity: 0.9; }
+
+/* ---------- selector switches (1.2.4): on/off sliding switches and two-way segmented selectors ---------- */
+.sw { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px 2px 9px; white-space: nowrap; flex: none; }
+.sw-label { font-size: 13px; }
+.sw-track { position: relative; flex: none; width: 28px; height: 16px; border-radius: 9px; background: #555866; border: 1px solid #6a6d7c; transition: background-color 120ms ease-out; }
+.sw-knob { position: absolute; top: 1px; left: 1px; width: 12px; height: 12px; border-radius: 50%; background: #e8e8ee; box-shadow: 0 1px 2px rgba(0,0,0,0.5); transition: left 120ms ease-out; }
+.sw[aria-checked="true"] .sw-track { background: #2f6fed; border-color: #5b90ff; }
+.sw[aria-checked="true"] .sw-knob { left: 13px; }
+.sw[aria-checked="true"] .sw-label { color: #fff; }
+.sw:focus-visible, .seg-opt:focus-visible { outline: 2px solid #7aa2ff; outline-offset: 1px; }
+.seg { -webkit-app-region: no-drag; display: inline-flex; flex: none; padding: 2px; gap: 2px; background: #1b1c21; border: 1px solid #484b57; border-radius: 8px; }
+.seg-opt { background: transparent; border: 0; border-radius: 6px; padding: 1px 9px; font-size: 13px; color: #a6abbd; line-height: 18px; }
+.seg-opt:hover { color: #fff; background: #34363f; }
+.seg-opt[aria-checked="true"] { background: #2f6fed; color: #fff; font-weight: 600; }
+#mode-switch .seg-opt[data-mode="active"][aria-checked="true"] { background: #b5651d; color: #fff; }
+#calc-toggle.on { background: #2f6fed; }
+
+/* "Type to: <app>" switch: ON = Typing mode, OFF = Active mode (orange, matching the Active outline) */
+#mode-btn { flex: none; }
+#mode-btn .sw-label { white-space: nowrap; }
+#mode-btn[aria-checked="false"] { background: #3a2c1e; border-color: #e08a3c; }
+#mode-btn[aria-checked="false"] .sw-track { background: #b5651d; border-color: #e08a3c; }
+#mode-btn[aria-checked="false"] .sw-label { color: #ffd2a3; }
+
+/* Keep the PC minimize / maximize / close buttons at the right even when the top bar wraps (1.2.4) */
+#pc-window-buttons { margin-left: auto; }

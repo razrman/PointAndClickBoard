@@ -26,10 +26,13 @@
       <button id="scale-reset" class="tb-btn" title="Reset size">A</button>
       <button id="scale-up" class="tb-btn" title="Larger (A+)">A+</button>
     </span>
-    <button id="phys-toggle" class="tb-btn" title="Animate keys when the physical keyboard is used" aria-pressed="true">Keys</button>
-    <button id="calc-toggle" class="tb-btn" title="Calculator">Calc</button>
-    <button id="history-btn" class="tb-btn" title="Clipboard history">Clipboard &#9662;</button>
-    <button id="mode-btn" class="tb-btn" title="Typing mode: keys go to the app you were using. Click for Active mode." aria-pressed="false">Typing</button>
+    <button id="phys-toggle" class="tb-btn sw" role="switch" aria-checked="true" title="Keys: animate the on-screen keys while you type on the physical keyboard. Slide on or off."><span class="sw-label">Keys</span><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span></button>
+    <span id="view-switch" class="seg" role="radiogroup" aria-label="Keyboard or calculator">
+      <button id="view-kb" class="seg-opt" role="radio" aria-checked="true" tabindex="0" title="Keyboard: show the typing keys">Keyboard</button>
+      <button id="calc-toggle" class="seg-opt" role="radio" aria-checked="false" tabindex="-1" title="Calc: switch to the calculator">Calc</button>
+    </span>
+    <button id="history-btn" class="tb-btn sw" role="switch" aria-checked="false" title="Clipboard: show or hide the clipboard history (last 20 copies)"><span class="sw-label">Clipboard</span><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span></button>
+    <button id="mode-btn" class="tb-btn sw type-to" role="switch" aria-checked="true" title="Type to: (no window). On (Typing mode): keys go to that window. Off (Active mode): the keyboard takes focus."><span class="sw-label">Type to: <span id="mode-target">(no window)</span></span><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span></button>
     <button id="about-btn" class="tb-btn" title="About On-Screen Keyboard" aria-label="About">&#9432;</button>
     <span id="pc-window-buttons" hidden>
       <button id="pc-min" class="tb-btn pc-wb" title="Minimize" aria-label="Minimize">&#8211;</button>
@@ -65,6 +68,9 @@
     </div>
     <div id="left">
       <div id="shortcuts"></div>
+      <div id="ed-sugbar" title="Word suggestions: tap one to finish the word">
+        <div id="ed-sugs" aria-live="polite"></div>
+      </div>
       <div id="keys"></div>
       <div id="pw" hidden>
         <div class="pw-row">
@@ -96,7 +102,7 @@
         <span id="calc-mem-ind"></span>
         <span class="spacer"></span>
         <button id="calc-copy" class="tb-btn" title="Copy the result to the clipboard">Copy</button>
-        <button id="tape-toggle" class="tb-btn" title="Show / hide the paper tape" aria-pressed="true">Tape</button>
+        <button id="tape-toggle" class="tb-btn sw" role="switch" aria-checked="true" title="Tape: show or hide the calculator's paper tape"><span class="sw-label">Tape</span><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span></button>
         <button id="calc-type" class="tb-btn primary" title="Type the result into the active app">Type result</button>
         <button id="calc-back" class="tb-btn" title="Back to the keyboard">ABC &#9000;</button>
       </div>
@@ -151,9 +157,6 @@
     </div>
   </div>
   <div id="editor-panel" hidden>
-    <div id="ed-sugbar">
-      <div id="ed-sugs"></div>
-    </div>
     <div id="ed-body">
       <div id="ed-text" title="Built-in text editor"></div>
       <div id="ed-actions">
@@ -179,6 +182,7 @@
   <script src="renderer.js"></script>
   <script src="windows.js"></script>
   <script src="phys.js"></script>
+  <script src="../src/typedWord.js"></script>
   <script src="../src/editorModel.js"></script>
   <script src="../src/lexiconData.js"></script>
   <script src="../src/collocations.js"></script>

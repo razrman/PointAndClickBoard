@@ -15,12 +15,12 @@ const BASE = {
   TAPE_W: 250, // calculator paper tape panel
   PW_H: 236, // password generator (keys hidden), avoids empty space below it // window switcher sidebar (incl. its right border)
   CURSOR_W: 436,
-  BASE_H: 429, // includes the Esc + F1-F12 row (5 key rows + function row)
+  BASE_H: 463, // + 34 for the suggestion strip above the keys (1.2.4) // includes the Esc + F1-F12 row (5 key rows + function row)
   HIST_H: 250,
   CALC_H: 440,
   CALC_PROG_H: 600,
   EDITOR_BAR_H: 18, // bottom "Text editor" expansion bar (keyboard mode only)
-  EDITOR_H: 170, // built-in text editor panel
+  EDITOR_H: 132, // the suggestion row moved above the keys (1.2.4) // built-in text editor panel
 };
 
 function clampScale(s) {
@@ -52,6 +52,7 @@ function baseSize(mode) {
   if (m.calc && m.tape) w += BASE.TAPE_W;
   if (!m.calc) h += BASE.EDITOR_BAR_H + (m.editor ? BASE.EDITOR_H : 0);
   if (m.history) h += BASE.HIST_H;
+  if (m.titleExtra) h += m.titleExtra; // top bar wrapped onto two lines
   return { width: w, height: h };
 }
 

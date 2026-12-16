@@ -378,7 +378,7 @@
     var calcOpen = !document.getElementById('calc').hidden;
     panel.hidden = !(tapeShown && calcOpen);
     $('tape-toggle').classList.toggle('on', tapeShown);
-    $('tape-toggle').setAttribute('aria-pressed', String(tapeShown));
+    $('tape-toggle').setAttribute('aria-checked', String(tapeShown));
     if (!tapeDirty) return;
     tapeDirty = false;
     var list = $('tape-list');

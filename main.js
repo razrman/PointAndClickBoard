@@ -17,6 +17,7 @@ const humanTyper = require('./src/humanTyper');
 const { createFrontApp } = require('./src/frontApp');
 const { createForegroundTracker } = require('./src/foregroundTracker');
 const SEND = require('./src/sendGuard');
+const TARGET = require('./src/targetName');
 const EDMODE = require('./src/editorMode');
 const { execFile } = require('child_process');
 
@@ -27,6 +28,14 @@ let win = null;
 let historyOpen = false;
 let windowsOpen = false;
 let physOn = true; // animate on-screen keys when the physical keyboard is used
+let titleExtra = 0; // extra top-bar height (CSS px) when the top bar wraps onto two lines (1.2.4)
+function setTitleExtra(px) {
+  px = Math.max(0, Math.min(80, Math.round(Number(px) || 0)));
+  if (px === titleExtra) return titleExtra;
+  titleExtra = px;
+  applyBounds();
+  return titleExtra;
+}
 let tapeOpen = true; // calculator paper tape
 let pwOpen = false; // left window-switcher sidebar (remembered between launches)
 let cursorOpen = false; // remembered for the session (the app's lifetime)
@@ -50,12 +59,15 @@ let programmatic = false; // ignore resize events caused by our own setBounds
 let saveTimer = null;
 let gripStart = null;
 
-function mode() { return { calc: calcMode, cursor: cursorOpen, history: historyOpen, windows: windowsOpen, tape: tapeOpen, pw: pwOpen, editor: editorOpen }; }
+function mode() { return { titleExtra: titleExtra, calc: calcMode, cursor: cursorOpen, history: historyOpen, windows: windowsOpen, tape: tapeOpen, pw: pwOpen, editor: editorOpen }; }
 
 // ---------- physical keyboard animation ----------
 const physWatcher = new PhysicalKeyWatcher({
   onEvent: (id, down) => { if (win && !win.isDestroyed()) win.webContents.send('phys:key', { id: id, down: down }); },
-  onRaw: (id, down) => { if (sending && down && id === 'key:Escape') sendCancel = true; }, // Esc stops Send
+  onRaw: (id, down) => {
+    if (sending && down && id === 'key:Escape') sendCancel = true; // Esc stops Send
+    if (down) notePhysicalTyped(id);
+  },
   onLockKey: () => {
     // Lock LEDs update right away when a lock key is pressed on the physical keyboard.
     setTimeout(() => { lockMonitor.refresh().then(pushLocks, () => {}); }, 60);
@@ -491,6 +503,117 @@ async function sendText(text) {
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
+// ---------- suggestion strip above the keys (1.2.4) ----------
+// Physical keyboard: forward each physical key press (not our own injected ones) with the modifier state, so the
+// suggestion strip can follow typing on the real keyboard too. Only passed on for display, never logged or stored.
+const physMods = { shift: false, ctrl: false, alt: false, meta: false };
+function notePhysicalTyped(id) {
+  if (id === 'shift') { physMods.shift = true; return; }
+  if (id === 'mod:ctrl') { physMods.ctrl = true; return; }
+  if (id === 'mod:alt') { physMods.alt = true; return; }
+  if (id === 'mod:meta') { physMods.meta = true; return; }
+  if (win && !win.isDestroyed()) {
+    const held = physWatcher.heldModifiers();
+    const mods = { shift: held.some((m) => /Shift$/.test(m)), caps: !!(lockMonitor.state() || {}).caps,
+      ctrl: held.some((m) => /Control$/.test(m)), alt: held.some((m) => /Alt$/.test(m)), meta: held.some((m) => /Super$/.test(m)) };
+    win.webContents.send('phys:typed', { id: id, mods: mods });
+  }
+}
+// physWatcher reports key-down only here; Shift state comes from heldModifiers(), which tracks releases.
+
+// Target-window tracking: when another app (or, on Windows, another window) comes to the front, the word tracked
+// for the suggestion strip is cleared, and the "Type to:" selector gets the new target's name. Checked about once
+// a second, and right away when a mode changes or a window is picked in the window switcher.
+let lastTargetKey = null;
+let lastTargetEntry = null; // the other window/app the keys type into (Typing mode), or would type into (Active mode)
+let targetName = { key: '', name: '', title: '' };
+let targetCheckBusy = false;
+function targetKeyOf(fr) {
+  if (!fr) return null;
+  return [fr.pid || '', fr.nativeId || '', fr.bundleId || ''].join(':');
+}
+function sendTarget() {
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('target:update', { name: lastTargetEntry ? targetName.name : '', title: lastTargetEntry ? targetName.title : '', active: activeMode });
+  }
+}
+async function checkTargetChanged() {
+  if (!win || win.isDestroyed() || sending || shotDir || targetCheckBusy) return;
+  targetCheckBusy = true;
+  try {
+    let fr = null;
+    if (fgTracker && activeMode && fgTracker.last()) fr = fgTracker.last();
+    else fr = await frontApp.capture().catch(() => null);
+    // Active mode on macOS/Linux: the keyboard itself may be in front; then the remembered app is the target.
+    if (!fr && activeMode && prevFront) fr = prevFront;
+    const k = targetKeyOf(fr);
+    if (k) {
+      if (lastTargetKey !== null && k !== lastTargetKey) win.webContents.send('target:changed');
+      lastTargetKey = k;
+      lastTargetEntry = fr;
+      if (targetName.key !== k) {
+        const n = await TARGET.lookupName(fr, process.platform).catch(() => ({ name: '', title: '' }));
+        targetName = { key: k, name: n.name || '', title: n.title || '' };
+      }
+    } else if (!lastTargetEntry && activeMode && prevFront) {
+      lastTargetEntry = prevFront;
+    }
+    sendTarget();
+  } finally {
+    targetCheckBusy = false;
+  }
+}
+setInterval(() => { checkTargetChanged().catch(() => {}); }, 1000);
+
+// Tapping a suggestion while the editor is closed: type the rest of the word plus a space into the app, through
+// the same safe path as Send (injection lock, modifiers released, target brought to the front and checked).
+// Unlike Send it does not change Active/Typing mode. plan: { backspaces, text }.
+async function completeSuggestion(plan) {
+  if (sending) return { ok: false, error: 'Send is typing' };
+  plan = plan || {};
+  const backspaces = Math.max(0, Math.min(60, Math.floor(Number(plan.backspaces) || 0)));
+  const text = String(plan.text == null ? '' : plan.text).slice(0, 80);
+  if (!text && !backspaces) return { ok: false, error: 'Nothing to type' };
+  sending = true;
+  sendCancel = false;
+  let session = null;
+  const hookRunning = () => physWatcher.started;
+  const heldMods = () => physWatcher.heldModifiers();
+  try {
+    session = await injector.beginSend();
+    let target = null;
+    if (activeMode) {
+      target = prevFront;
+      if (fgTracker && fgTracker.last()) target = fgTracker.last();
+    } else if (process.platform !== 'linux') {
+      target = await frontApp.capture().catch(() => null); // Typing mode: the keyboard never takes focus, so this is the app
+    }
+    const prep = await SEND.prepare({
+      session: session, frontApp: frontApp, target: target, hookRunning: hookRunning(), heldModifiers: heldMods,
+      sleep: sleep, platform: process.platform,
+      clearSticky: () => { if (win && !win.isDestroyed()) win.webContents.send('mods:clear'); },
+    });
+    if (!prep.ok) return { ok: false, error: prep.error };
+    await sleep(120);
+    const osCaps = process.platform !== 'darwin' && !!(lockMonitor.state() || {}).caps;
+    const typer = SEND.guardedDeps({ session: session, hookRunning: hookRunning(), heldModifiers: heldMods, caps: osCaps });
+    for (let i = 0; i < backspaces; i++) { await typer.tapKey('Backspace'); await sleep(15); }
+    for (const ch of Array.from(text)) {
+      if (ch === '\n') await typer.tapKey('Enter'); else await typer.typeText(ch);
+      await sleep(12);
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message ? e.message : e) };
+  } finally {
+    if (session) {
+      try { await session.releaseModifiers(hookRunning() ? heldMods() : 'all'); } catch (e) { /* ignore */ }
+      session.end();
+    }
+    sending = false;
+  }
+}
+
 function registerIpc() {
   ipcMain.handle('info', () => ({
     platform: PLATFORM,
@@ -533,7 +656,9 @@ function registerIpc() {
   });
   ipcMain.handle('windows:activate', async (_e, id) => {
     if (DEMO_WINDOWS) return { ok: false, error: 'Demo window' };
-    return switcher.activate(String(id));
+    const r = await switcher.activate(String(id));
+    setTimeout(() => { checkTargetChanged().catch(() => {}); }, 400);
+    return r;
   });
   ipcMain.handle('windows:openSettings', () => {
     if (process.platform !== 'darwin') return false;
@@ -544,6 +669,9 @@ function registerIpc() {
   ipcMain.handle('editor:toggle', (_e, open) => setEditorOpen(!!open));
   ipcMain.handle('editor:send', (_e, text) => sendText(text));
   ipcMain.handle('editor:stop', () => { sendCancel = true; return sending; });
+  ipcMain.handle('suggest:complete', (_e, plan) => completeSuggestion(plan));
+  ipcMain.handle('target:get', () => ({ name: lastTargetEntry ? targetName.name : '', title: lastTargetEntry ? targetName.title : '', active: activeMode }));
+  ipcMain.handle('titlebar:extra', (_e, px) => setTitleExtra(px));
   ipcMain.handle('calc:mode', (_e, on) => {
     calcMode = on ? (typeof on === 'string' ? on : 'standard') : null;
     applyBounds();
@@ -953,6 +1081,7 @@ function openHelp() {
 
 function sendMode() {
   if (win && !win.isDestroyed()) win.webContents.send('mode:update', { active: activeMode });
+  setTimeout(() => { checkTargetChanged().catch(() => {}); }, 300);
   updateTrayMenu();
   updateDockMenu();
 }

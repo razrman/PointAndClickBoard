@@ -56,7 +56,7 @@
   var banner = document.getElementById('phys-banner');
   function showBtn() {
     btn.classList.toggle('on', enabled);
-    btn.setAttribute('aria-pressed', String(enabled));
+    btn.setAttribute('aria-checked', String(enabled));
     btn.title = enabled ? 'Show physical keys: on (click to turn off)' : 'Show physical keys: off (click to turn on)';
   }
   btn.addEventListener('click', function () {

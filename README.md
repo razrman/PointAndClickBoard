@@ -63,7 +63,7 @@ Notes: apps running as Administrator ignore input from a normal-privilege proces
 
 ## First launch
 
-The keyboard opens near the bottom of the screen. Drag its top bar to move it. Click a key and the character goes to the app in front. The top bar holds, from left to right on the Mac layout: the three window dots, the gear menu, the title, the lock lights, the size buttons (**A−**, **125%**, **A+**), **Keys** (physical-key animation), **Calc**, **Clipboard**, the **Typing / Active** mode button and the **i** (About) button. On the PC layout (Windows and Linux) the top bar holds, from left to right: the title, the gear menu right after it, the lock lights and the other buttons, and **– □ ✕** at the right. There is no **i** (About) button on the PC layout; About is in the gear menu.
+The keyboard opens near the bottom of the screen. Drag its top bar to move it. Click a key and the character goes to the app in front. The top bar holds, from left to right on the Mac layout: the three window dots, the gear menu, the title, the lock lights, the size buttons (**A−**, **125%**, **A+**), the **Keys** switch (physical-key animation), the **Keyboard | Calc** selector, the **Clipboard** switch, the **Type to:** switch (Typing / Active mode) and the **i** (About) button. Since 1.2.4 these options are selector switches, and the top bar wraps onto a second line when the window is too narrow for all of them (it can still be dragged by any empty part of the bar). On the PC layout (Windows and Linux) the top bar holds, from left to right: the title, the gear menu right after it, the lock lights and the other buttons, and **– □ ✕** at the right. There is no **i** (About) button on the PC layout; About is in the gear menu.
 
 ## Typing: letters and symbols
 
@@ -75,6 +75,31 @@ The keyboard opens near the bottom of the screen. Drag its top bar to move it. C
 ![Letters layout](docs/1-qwerty.png)
 
 ![Symbols layout](docs/2-symbols.png)
+
+## Word suggestions above the keys
+
+Since 1.2.4 the word-suggestion strip sits **directly above the keys** (under the shortcut row) and is always shown, whether or not the text editor is open. When there is nothing to suggest it stays in place with a faint **Suggestions** label, so the keys never jump.
+
+![Word suggestions above the keys while typing into another app](docs/osk-124-suggestions-strip.png)
+
+- **Text editor closed:** the strip follows the word you type with the on-screen keys into the other app. Tap a suggestion to finish the word: the keyboard types the rest of the word (or replaces it, for a sound-alike fix) plus a space into that app, through the same safe path as Send (it brings the target window to the front and checks it, releases every modifier, and blocks other keys while it types). Unlike Send it does not change Typing / Active mode. If the word cannot be typed, a red notice says why. The tracked word ends at Space, punctuation or Return, Backspace edits it, and it is cleared when the caret moves (arrow keys, Home/End, Delete, Tab), after a shortcut or paste, after Send, and when you switch to another app or window. Typing on the physical keyboard is followed too while the keyboard hook is running (on macOS this needs Input Monitoring). Tab and Enter still go to the other app, so tap a suggestion to use it.
+- **Text editor open:** the same strip serves the editor as before, including Tab / Shift+Tab to move the highlight and Enter to use it (see [Built-in text editor](#built-in-text-editor)).
+
+The suggestions themselves follow the same rules as before: candidates only once a word is started, strong next-word followers after a space, word-pair counts before grammar, and Soundex sound-alikes. The strip is hidden while the calculator or the password generator is open.
+
+## Selector switches in the top bar
+
+Since 1.2.4 the top-bar options are switches that show their state:
+
+- **Keys**: an on/off switch for the physical-key animation (blue with the knob on the right when on).
+- **Keyboard | Calc**: a two-way selector. **Keyboard** shows the typing keys, **Calc** switches to the calculator. **ABC** in the calculator also goes back to the keyboard.
+- **Clipboard**: an on/off switch for the clipboard history panel.
+- **Type to: <app>**: an on/off switch labelled with the app the keys type into, for example **Type to: TextEdit** or **Type to: Notepad**. **On** (blue) is Typing mode: keys go to that window. **Off** (orange, with the orange outline) is Active mode: the keyboard takes focus. The name updates about once a second as you switch windows, and when you pick a window in the window switcher. When no target is known it reads **Type to: (no window)**. A long name is shortened with …; the tooltip shows the full name, the window title and what the switch does. On Windows the name is the program's friendly name (for example *Notepad*), otherwise the window title.
+- In the calculator, **Tape** is an on/off switch for the paper tape.
+
+The switches can be used with the keyboard when the keyboard window has focus (Active mode): Tab moves to a switch, Space or Enter flips it, and the arrow keys move between **Keyboard** and **Calc**.
+
+![The calculator with the Keyboard | Calc selector and the Tape switch](docs/osk-124-calc-switches.png)
 
 ## Modifiers, shortcuts and function keys
 
@@ -116,7 +141,7 @@ The **▸** button on the right edge expands a panel with the navigation cluster
 
 ## Calculator and paper tape
 
-**Calc** replaces the keyboard with a calculator:
+Choosing **Calc** in the **Keyboard | Calc** selector replaces the keyboard with a calculator:
 
 - **Standard**: arithmetic, %, ±, parentheses, memory.
 - **Scientific**: trigonometry, DEG/RAD, powers, roots, logarithms, factorial, π and e.
@@ -124,7 +149,7 @@ The **▸** button on the right edge expands a panel with the navigation cluster
 
 **Copy** puts the result on the clipboard; **Type result** types it into the active app.
 
-The **paper tape** beside the calculator prints each calculation like a receipt. Scroll it with the wheel or arrows, click an entry to reuse its result, and use **Copy tape** or **Clear tape**. **Tape** shows or hides it.
+The **paper tape** beside the calculator prints each calculation like a receipt. Scroll it with the wheel or arrows, click an entry to reuse its result, and use **Copy tape** or **Clear tape**. The **Tape** switch shows or hides it.
 
 ![Calculator: Standard](docs/9-calc-standard.png)
 
@@ -146,11 +171,11 @@ The **▾ Text editor** bar along the bottom edge of the keyboard works like the
 
 ![The built-in editor with word suggestions](docs/osk-120-1-suggestions.png)
 
-**Where keys go.** Opening the editor switches the keyboard to **Active mode** (orange outline and **Active** button) and sends the on-screen keys into the editor. Because Active mode can take focus, typing on the physical keyboard goes into the editor too. Closing the editor puts back the mode you were in before, so if you were in Typing mode, focus returns to the app you were using. The rule is simple: keys go to the editor while it is open in Active mode, and to the other app in Typing mode. The line under the editor always says which (**Keys → editor (Active mode)** or **Typing mode: keys go to the app**). Tap the text to switch back to typing into the editor. While the calculator is open, the editor is hidden and keys work as usual.
+**Where keys go.** Opening the editor switches the keyboard to **Active mode** (orange outline and the **Type to:** switch off) and sends the on-screen keys into the editor. Because Active mode can take focus, typing on the physical keyboard goes into the editor too. Closing the editor puts back the mode you were in before, so if you were in Typing mode, focus returns to the app you were using. The rule is simple: keys go to the editor while it is open in Active mode, and to the other app in Typing mode. The line under the editor always says which (**Keys → editor (Active mode)** or **Typing mode: keys go to the app**). Tap the text to switch back to typing into the editor. While the calculator is open, the editor is hidden and keys work as usual.
 
 In the editor, the shortcut row (**Undo, Cut, Copy, Paste, Select All**) and the Cmd/Ctrl combinations (A, C, X, V, Z) work on the editor's text. Arrow keys, Home/End and Page Up/Down move the caret (add Shift to select), Return starts a new line, and a clipboard-history **Paste** inserts that entry into the editor. Click in the text to place the caret, drag to select, and double-click to select a word.
 
-**Word suggestions.** While you are typing a word, the row above the editor offers at most 5 words, and usually only 1 to 3 when the context is clear. Tap one to finish the word you are typing, or replace it, and add a space. Since 1.2.2 a word that the bundled books show after the previous word at least 3 times comes before words without that real word-pair data, so common articles and small words can appear when they are likely (for example *the* in *walked to t*). Candidates that score well below the best one are left out, and the word exactly as typed is never offered. After a space, the row shows next-word suggestions only when a word often follows the previous word, for example *the* and *be* after *Walked to *; at most 3 are shown, with a stricter cut-off. The row stays empty (it keeps its height) in an empty editor, at the start of a line, and after a space when no word is a strong follower. While you type a word that is not in the dictionary, up to 2 sound-alike fixes (marked with ≈) can appear, for example *phone* for *fone*. Suggestions are capitalized at the start of a sentence. When suggestions show, the first one starts highlighted and marked with a small ↵ hint. **Tab** (the on-screen Tab key or the physical one) moves the highlight to the next word, cycling around, and Shift+Tab moves it back. **Enter** uses the highlighted word, just as if you tapped it, so Enter alone takes the first word. Typing a letter carries on with the word and moves the highlight back to the first one. Press **Esc** (the on-screen esc key or the physical one) to clear the suggestion row; after that, or whenever the row is empty, Tab inserts a real tab and Enter starts a new line as usual. The suggestions come back when you type the next letter. While a Send is running, Esc cancels the Send instead.
+**Word suggestions.** While you are typing a word, the suggestion strip above the keys (above the editor before 1.2.4) offers at most 5 words, and usually only 1 to 3 when the context is clear. Tap one to finish the word you are typing, or replace it, and add a space. Since 1.2.2 a word that the bundled books show after the previous word at least 3 times comes before words without that real word-pair data, so common articles and small words can appear when they are likely (for example *the* in *walked to t*). Candidates that score well below the best one are left out, and the word exactly as typed is never offered. After a space, the row shows next-word suggestions only when a word often follows the previous word, for example *the* and *be* after *Walked to *; at most 3 are shown, with a stricter cut-off. The row stays empty (it keeps its height) in an empty editor, at the start of a line, and after a space when no word is a strong follower. While you type a word that is not in the dictionary, up to 2 sound-alike fixes (marked with ≈) can appear, for example *phone* for *fone*. Suggestions are capitalized at the start of a sentence. When suggestions show, the first one starts highlighted and marked with a small ↵ hint. **Tab** (the on-screen Tab key or the physical one) moves the highlight to the next word, cycling around, and Shift+Tab moves it back. **Enter** uses the highlighted word, just as if you tapped it, so Enter alone takes the first word. Typing a letter carries on with the word and moves the highlight back to the first one. Press **Esc** (the on-screen esc key or the physical one) to clear the suggestion row; after that, or whenever the row is empty, Tab inserts a real tab and Enter starts a new line as usual. The suggestions come back when you type the next letter. While a Send is running, Esc cancels the Send instead.
 
 Ranking is fully offline, with no network calls, and uses the sentence so far, not just the letters typed:
 
@@ -174,6 +199,8 @@ Ranking is fully offline, with no network calls, and uses the sentence so far, n
 
 ![Select All and Copy](docs/osk-120-3-select-all-copy.png)
 
+![The text editor with suggestions in the strip above the keys](docs/osk-124-editor-suggestions.png)
+
 **Send** types the editor's text, as if a person were typing, into the window you selected last: the other window that was in front most recently, not necessarily the one that was in front when the editor opened. On Windows a small helper follows which window comes to the front while the keyboard is in Active mode; on macOS and Linux the keyboard notes the window you switch to. Send switches to Typing mode, brings that window to the front and checks that it really is in front. If it cannot bring it to the front, or there is no window to type into, nothing is typed and the line under the editor shows the error (for example **Send failed: Could not bring the target window to the front, so nothing was typed.**). Before typing, Send releases every modifier key (Ctrl, Shift, Alt, Win/Cmd, left and right) and clears the keyboard's own latched or locked Ctrl/Alt/Win/Shift, and it releases any modifier that is down again before each character, so a letter cannot turn into a shortcut. While Send runs, on-screen keys, shortcut buttons and clipboard-history pastes are blocked, so nothing else is typed into the app. It then types one key at a time with random 40–150 ms gaps, short extra pauses after spaces and punctuation, and Return for each new line. Capital letters, symbols and Caps Lock are handled the same way as normal key clicks. While it runs, the button reads **Stop**: click it, or press **Esc** on the physical keyboard, to stop. The editor keeps its text after sending.
 
 ## Moving, resizing and scaling
@@ -190,7 +217,7 @@ The **◂** button on the left edge opens a sidebar of live thumbnails of your o
 
 ## Physical-key animation
 
-While you type on the real keyboard, the matching on-screen keys press down and light up. Turn it off with **Keys**. The app only maps each physical key to an on-screen key to animate it; keystrokes are never logged or stored. On macOS this needs Input Monitoring.
+While you type on the real keyboard, the matching on-screen keys press down and light up. Turn it off with the **Keys** switch. The app only maps each physical key to an on-screen key to animate it; keystrokes are never logged or stored. On macOS this needs Input Monitoring.
 
 ![Physical keys animated](docs/26-physical-keys-animated.png)
 
@@ -238,7 +265,7 @@ Since 1.2.1 the menu is grouped, with short submenus and no items that a top-bar
 - **Help**, **About**
 - **Quit**
 
-Things left out because the top bar already has them: Active/Typing mode (the **Typing / Active** button, or the menu-bar/tray menu), Clipboard history (the **Clipboard** button), and Bigger, Smaller and Reset Size (the **A−**, **A** and **A+** buttons). The password generator is on the symbols layout, as before.
+Things left out because the top bar already has them: Active/Typing mode (the **Type to:** switch, or the menu-bar/tray menu), Clipboard history (the **Clipboard** switch), and Bigger, Smaller and Reset Size (the **A−**, **A** and **A+** buttons). The password generator is on the symbols layout, as before.
 
 ![The gear menu](docs/osk-121-gear-menu.png)
 
@@ -250,9 +277,11 @@ The macOS menu bar (shown in Active mode) has only the standard menus: the app m
 - **Typing mode** (default at launch): the keyboard never takes focus, so its keys type into the app you were using.
 - **Active mode**: the keyboard becomes focusable and comes to the front. On macOS its menu bar appears, and you can type into the keyboard's own fields, such as the calculator or the password generator.
 
-Switch with the **Typing / Active** button in the top bar or the menu-bar/tray icon menu. Opening the [built-in text editor](#built-in-text-editor) switches to Active mode by itself, and closing it puts back the previous mode. Active mode shows an orange outline and an orange **Active** button. Switching back to Typing mode returns focus to the app that was in front.
+Switch with the **Type to: <app>** switch in the top bar (on = Typing mode, off = Active mode) or the menu-bar/tray icon menu. Opening the [built-in text editor](#built-in-text-editor) switches to Active mode by itself, and closing it puts back the previous mode. Active mode shows an orange outline and the **Type to:** switch turned off and orange. Since 1.2.4 the switch is labelled with the app the keys type into, for example **Type to: TextEdit**. Switching back to Typing mode returns focus to the app that was in front.
 
 ![Active mode](docs/guide-active.png)
+
+![The Type to: switch turned off (Active mode, orange outline), still labelled with the target app](docs/osk-124-type-to-off.png)
 
 ## About and Help
 
@@ -430,6 +459,6 @@ Other scripts:
 - `src/keyCodes.js` physical keycode -> on-screen key id · `src/physKeys.js` global key hook + injected-key filter · `renderer/phys.js` key animation
 - `src/platform.js` OS/modifier mapping · `src/clipboardHistory.js` history + watcher · `src/layouts.js` key layouts ·
   `src/injector.js` nut.js wrapper
-- `src/predictor.js` offline word prediction (Soundex, part-of-speech tagger, ranking) · `src/lexiconData.js` generated word data · `src/collocations.js` verb/adverb pairs · `src/editorModel.js` editor text/caret/selection logic · `src/editorMode.js` editor panel mode and key-routing rules · `src/humanTyper.js` Send timing · `src/frontApp.js` remembers the previous app and brings a window to the front, checking it is there · `src/foregroundTracker.js` Windows: follows the window the user chose last · `src/sendGuard.js` Send rules: release modifiers, verify the target, block other keys · `renderer/editor.js` editor UI · `scripts/build-lexicon.js` rebuilds the word data
+- `src/typedWord.js` tracks the word typed into another app for the suggestion strip · `src/targetName.js` friendly name of the target app for the Type to: switch · `src/predictor.js` offline word prediction (Soundex, part-of-speech tagger, ranking) · `src/lexiconData.js` generated word data · `src/collocations.js` verb/adverb pairs · `src/editorModel.js` editor text/caret/selection logic · `src/editorMode.js` editor panel mode and key-routing rules · `src/humanTyper.js` Send timing · `src/frontApp.js` remembers the previous app and brings a window to the front, checking it is there · `src/foregroundTracker.js` Windows: follows the window the user chose last · `src/sendGuard.js` Send rules: release modifiers, verify the target, block other keys · `renderer/editor.js` editor UI · `scripts/build-lexicon.js` rebuilds the word data
 - `src/trafficLights.js` Mac window dots: layout check and zoom bounds · `src/presence.js` Dock / taskbar / tray menu definitions and tray icon choice · `renderer/assets/trayTemplate*.png` macOS menu-bar template icon · `renderer/assets/tray*.png` Windows/Linux tray icon
 

@@ -128,6 +128,7 @@
     var held = heldMods();
     // Built-in editor open in Active mode: the key types into the editor instead of the other app.
     if (window.OSK_EDITOR && window.OSK_EDITOR.wants()) { window.OSK_EDITOR.char(shown, held); afterKey(); return; }
+    if (window.OSK_EDITOR && window.OSK_EDITOR.liveChar) window.OSK_EDITOR.liveChar(shown, held);
     if (!held.length) { guard(window.osk.type(shown)); }
     else {
       var shiftForCombo = key.alpha ? state.shift : (shown !== key.k);
@@ -138,6 +139,7 @@
   function sendTap(name, held) {
     held = held || heldMods();
     if (window.OSK_EDITOR && window.OSK_EDITOR.wants()) { window.OSK_EDITOR.tap(name, held, state.shift); return; }
+    if (window.OSK_EDITOR && window.OSK_EDITOR.liveTap) window.OSK_EDITOR.liveTap(name, held);
     if (!held.length && !state.shift) guard(window.osk.tap(name));
     else guard(window.osk.tap(name, held, state.shift));
   }
@@ -195,6 +197,7 @@
       b.querySelector('small').textContent = s.label;
       b.addEventListener('click', function () {
         if (window.OSK_EDITOR && window.OSK_EDITOR.wants()) { window.OSK_EDITOR.shortcut(s.action); return; }
+        if (window.OSK_EDITOR && window.OSK_EDITOR.liveReset) window.OSK_EDITOR.liveReset();
         guard(window.osk.shortcut(s.action));
       });
       el.appendChild(b);
@@ -228,6 +231,7 @@
           window.osk.historyText(item.id).then(function (t) { if (t) window.OSK_EDITOR.insertText(t); });
           return;
         }
+        if (window.OSK_EDITOR && window.OSK_EDITOR.liveReset) window.OSK_EDITOR.liveReset();
         guard(window.osk.historyPaste(item.id));
       });
       var d = document.createElement('button');
@@ -243,6 +247,7 @@
   document.getElementById('history-btn').addEventListener('click', function () {
     var open = histPanel.hidden;
     histPanel.hidden = !open;
+    this.setAttribute('aria-checked', String(open));
     window.osk.historyToggle(open);
   });
   document.getElementById('history-clear').addEventListener('click', function () { window.osk.historyClear(); });
@@ -337,6 +342,7 @@
     pwOpen = open;
     if (!open) { pwValue = ''; pwShown = false; document.getElementById('pw-status').textContent = ''; }
     renderPw();
+    if (window.OSK_EDITOR && window.OSK_EDITOR.pw) window.OSK_EDITOR.pw(pwOpen); // the suggestion strip hides with the keys
     if (window.osk.pwOpen) window.osk.pwOpen(pwOpen); // shrink the window to the generator (no empty space below)
   }
   function genPw() {
@@ -362,6 +368,35 @@
     document.getElementById('pw-len-val').textContent = this.value;
   });
 
+  // Segmented selector: marks the chosen option (id) and keeps only it in the Tab order.
+  function setSeg(groupId, chosenId) {
+    var opts = document.querySelectorAll('#' + groupId + ' .seg-opt');
+    for (var i = 0; i < opts.length; i++) {
+      var on = opts[i].id === chosenId;
+      opts[i].setAttribute('aria-checked', String(on));
+      opts[i].tabIndex = on ? 0 : -1;
+    }
+  }
+  // Left/Right/Up/Down, Home/End move to the other option and choose it (radio-group keyboard pattern).
+  function wireSeg(groupId) {
+    var g = document.getElementById(groupId);
+    g.addEventListener('keydown', function (e) {
+      var opts = Array.prototype.slice.call(g.querySelectorAll('.seg-opt'));
+      var i = opts.indexOf(document.activeElement);
+      if (i < 0) return;
+      var j = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % opts.length;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + opts.length) % opts.length;
+      else if (e.key === 'Home') j = 0;
+      else if (e.key === 'End') j = opts.length - 1;
+      if (j === null) return;
+      e.preventDefault();
+      opts[j].focus();
+      opts[j].click();
+    });
+  }
+  window.OSK_SEG = { set: setSeg, wire: wireSeg };
+
   // ---------- calculator mode ----------
   var calcOpen = false;
   function setCalc(open) {
@@ -369,6 +404,7 @@
     document.getElementById('calc').hidden = !calcOpen;
     document.getElementById('left').hidden = calcOpen;
     document.getElementById('calc-toggle').classList.toggle('on', calcOpen);
+    setSeg('view-switch', calcOpen ? 'calc-toggle' : 'view-kb');
     // The cursor/numpad panel is hidden in Calc mode and restored afterwards.
     document.getElementById('cursor-toggle').hidden = calcOpen;
     var panel = document.getElementById('cursor-panel');
@@ -379,8 +415,10 @@
     if (window.OSK_CALC_UI.calcVisibility) window.OSK_CALC_UI.calcVisibility();
     if (!calcOpen && pwOpen) renderPw();
   }
-  document.getElementById('calc-toggle').addEventListener('click', function () { setCalc(!calcOpen); });
+  document.getElementById('calc-toggle').addEventListener('click', function () { setCalc(true); });
+  document.getElementById('view-kb').addEventListener('click', function () { setCalc(false); });
   document.getElementById('calc-back').addEventListener('click', function () { setCalc(false); });
+  wireSeg('view-switch');
   window.OSK_UI = { setCalc: setCalc, openPw: openPw, genPw: genPw, revealPw: function () { pwShown = true; renderPw(); } };
 
   // ---------- scaling / resizing ----------
@@ -462,14 +500,32 @@
   var modeBtn = document.getElementById('mode-btn');
   var aboutBtn = document.getElementById('about-btn');
 
+  var target = { name: '', title: '' };
+  function showTarget(active) {
+    var el = document.getElementById('mode-target');
+    var full = target.name || '';
+    el.textContent = full ? (full.length > 18 ? full.slice(0, 17).replace(/\s+$/, '') + '\u2026' : full) : '(no window)';
+    var where = full ? full + (target.title && target.title !== full ? ' \u2014 ' + target.title : '') : '(no window)';
+    modeBtn.title = active
+      ? 'Type to: ' + where + ' is off (Active mode): the keyboard takes focus, so keys go to the keyboard itself, such as its text editor. Turn on to type into ' + (full || 'the app') + ' again.'
+      : 'Type to: ' + where + ' is on (Typing mode): keys go to ' + (full ? 'that window' : 'the window you were using') + ' and the keyboard never takes focus. Turn off for Active mode (the keyboard takes focus).';
+    modeBtn.setAttribute('aria-label', 'Type to: ' + where);
+  }
+  function applyTarget(t) {
+    if (!t) return;
+    target = { name: t.name || '', title: t.title || '' };
+    showTarget(document.body.classList.contains('active-mode'));
+  }
+  if (window.osk.onTarget) window.osk.onTarget(applyTarget);
+  if (window.osk.targetGet) window.osk.targetGet().then(applyTarget);
+
   function applyMode(m) {
     var active = !!(m && m.active);
     document.body.classList.toggle('active-mode', active);
-    modeBtn.textContent = active ? 'Active' : 'Typing';
-    modeBtn.setAttribute('aria-pressed', String(active));
-    modeBtn.title = active
-      ? 'Active mode: the keyboard can take focus and has its menu bar. Click for Typing mode.'
-      : 'Typing mode: keys go to the app you were using. Click for Active mode.';
+    showTarget(active);
+    // ON = Typing mode (keys go to the target window), OFF = Active mode (the keyboard takes focus).
+    modeBtn.setAttribute('aria-checked', String(!active));
+    modeBtn.classList.toggle('on', !active);
     var badge = document.getElementById('mode-badge');
     if (badge) badge.hidden = !active;
   }
@@ -514,7 +570,7 @@
       layout: window.OSK_KB.state.layout,
       cursor: window.OSK_KB.cursorOpen(),
       calc: tab,
-      tape: document.getElementById('tape-toggle').getAttribute('aria-pressed') !== 'false',
+      tape: document.getElementById('tape-toggle').getAttribute('aria-checked') !== 'false',
     };
   };
 
@@ -543,4 +599,19 @@
     }
     window.osk.onZoom(setMax);
   })();
+})();
+
+// Top bar wraps onto two lines when the controls do not fit (1.2.4): tell the main process the extra height.
+(function () {
+  var bar = document.getElementById('titlebar');
+  var last = -1;
+  function check() {
+    var extra = Math.max(0, Math.round(bar.offsetHeight - 34));
+    if (extra === last) return;
+    last = extra;
+    if (window.osk.titlebarExtra) window.osk.titlebarExtra(extra);
+  }
+  if (window.ResizeObserver) new ResizeObserver(check).observe(bar);
+  window.addEventListener('resize', check);
+  setTimeout(check, 300);
 })();
