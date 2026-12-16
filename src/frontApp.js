@@ -51,6 +51,12 @@ function parseCapture(platform, out, ownPid) {
   if (!Number.isFinite(n) || n <= 0) return null;
   const pid = m[2] ? Number(m[2]) : 0;
   if (pid && pid === ownPid) return null; // our own window is not a target
+  // Shell surfaces (desktop, taskbar, the Windows 11 XAML island XamlExplorerHostIslandWindow_WASDK) are not targets.
+  if (platform === 'win32' && m[3]) {
+    const cls = String(m[3]).toLowerCase();
+    const ignored = require('./foregroundTracker').IGNORED_CLASSES || [];
+    if (ignored.some((c) => cls === c || cls.indexOf(c) === 0)) return null;
+  }
   const entry = { platform: platform, nativeId: n, title: '' };
   if (pid) entry.pid = pid;
   if (m[3]) entry.cls = m[3];

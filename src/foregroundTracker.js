@@ -17,7 +17,10 @@ function parseTrackLine(line, ownPid) {
   const pid = Number(m[2]);
   if (!Number.isSafeInteger(hwnd) || hwnd <= 0) return null;
   if (ownPid && pid === ownPid) return null;
-  if (IGNORED_CLASSES.indexOf(String(m[3] || '').toLowerCase()) >= 0) return null;
+  // Windows 11 reports the desktop/taskbar XAML island as XamlExplorerHostIslandWindow_WASDK (suffix varies),
+  // so match by prefix: it is never a typing target, and restoring it would take focus away from the app.
+  const cls = String(m[3] || '').toLowerCase();
+  if (IGNORED_CLASSES.some((c) => cls === c || cls.indexOf(c) === 0)) return null;
   return { platform: 'win32', nativeId: hwnd, pid: pid, cls: m[3] || '', title: '' };
 }
 

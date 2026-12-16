@@ -1146,7 +1146,7 @@ async function setActiveMode(on) {
     // Hiding the whole app also hides the keyboard window (and showInactive does not bring it back), so the keyboard
     // vanished during and after Send and Stop could not be clicked. Activating the previous app returns focus
     // and leaves the keyboard on screen.
-    if (process.platform === 'darwin') {
+    if (process.platform === 'darwin' || process.platform === 'win32') {
       const back = prevFront;
       if (back) await frontApp.restore(back);
       // No remembered app: leave the keyboard where it is rather than hiding it.
