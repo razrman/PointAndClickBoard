@@ -317,6 +317,10 @@ The editor's word data (`src/lexiconData.js`) is generated and committed. To reb
 
 `npm run dist` writes the build date to `src/buildInfo.json`, which the About window shows as the release date. The macOS build compiles `native/capshelper` with the Xcode Command Line Tools.
 
+### Windows installer from GitHub Actions
+
+The workflow `.github/workflows/build-windows.yml` builds the Windows installer on GitHub's Windows runner. It runs the unit tests, then `npm run dist:win`, and saves `On-Screen-Keyboard-Setup-<version>-x64.exe` as a **workflow artifact** (download it from the run's page under **Actions**; artifacts expire after 30 days). It runs on pull requests that change code, when started by hand (**Actions → Build Windows installer → Run workflow**), and when a `v*` tag is pushed. On a tag push it also attaches the exe to that tag's GitHub release, creating the release if needed, and it never replaces an exe that is already attached. The macOS DMG is not built by Actions; it is still built on the Mac with the **OSK Local Signing** certificate.
+
 ## Stable local signing on macOS (keeps permissions across updates)
 
 

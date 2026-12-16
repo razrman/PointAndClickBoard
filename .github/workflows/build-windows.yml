@@ -1,0 +1,126 @@
+name: Build Windows installer
+
+# Builds the Windows x64 NSIS installer (On-Screen-Keyboard-Setup-<version>-x64.exe) on GitHub's Windows runner.
+# Windows only: the macOS DMG is still built on the Mac with the "OSK Local Signing" certificate.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '**.js'
+      - '**.json'
+      - '**.html'
+      - '**.css'
+      - '**.py'
+      - '**.swift'
+      - 'src/**'
+      - 'renderer/**'
+      - 'scripts/**'
+      - 'native/**'
+      - 'test/**'
+      - 'build/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-windows.yml'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build Windows exe
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # dist:win calls "python3"; make sure that name resolves on the Windows runner.
+      - name: Make python3 available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command python3 -ErrorAction SilentlyContinue)) {
+            $py = (Get-Command python -ErrorAction Stop).Source
+            $dir = Join-Path $env:RUNNER_TEMP 'py3shim'
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            Set-Content -Path (Join-Path $dir 'python3.cmd') -Value "@echo off`r`n`"$py`" %*" -Encoding ascii
+            Add-Content -Path $env:GITHUB_PATH -Value $dir
+          }
+          python3 --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      # scripts/build-win.js passes publish "never", so electron-builder never uploads anything itself.
+      - name: Build Windows installer
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Check installer
+        shell: pwsh
+        run: |
+          $pkg = Get-Content package.json | ConvertFrom-Json
+          $expected = "On-Screen-Keyboard-Setup-$($pkg.version)-x64.exe"
+          $exes = @(Get-ChildItem dist -Filter *.exe)
+          $exes | Select-Object Name, Length | Format-Table -AutoSize
+          if (-not (Test-Path (Join-Path dist $expected))) { throw "Expected dist/$expected" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$($pkg.version)") {
+            throw "Tag $env:GITHUB_REF_NAME does not match package.json version $($pkg.version)"
+          }
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: On-Screen-Keyboard-Setup-${{ github.sha }}-x64
+          path: dist/On-Screen-Keyboard-Setup-*-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Attach exe to GitHub release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: On-Screen-Keyboard-Setup-${{ github.sha }}-x64
+          path: dist
+
+      - name: Attach to release (never overwrite an existing asset)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          exe=$(ls dist/On-Screen-Keyboard-Setup-*-x64.exe)
+          name=$(basename "$exe")
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG not found; creating it."
+            gh release create "$TAG" --title "PointAndClickBoard $TAG" --generate-notes --verify-tag
+          fi
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq -- "$name"; then
+            echo "$name is already attached to $TAG; leaving the existing asset unchanged."
+          else
+            gh release upload "$TAG" "$exe"
+            echo "Attached $name to $TAG."
+          fi
