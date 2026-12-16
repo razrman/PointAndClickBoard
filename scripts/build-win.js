@@ -22,6 +22,8 @@ config.files = (pkg.build.files || []).concat([
 config.asarUnpack = (pkg.build.asarUnpack || []).filter((p) => !/capshelper/.test(p));
 if (config.win) { config.win = Object.assign({}, config.win); delete config.win.files; delete config.win.publisherName; }
 
-build({ targets: Platform.WINDOWS.createTarget(['nsis'], Arch.x64), config: config, projectDir: path.join(__dirname, '..') })
+// publish: 'never' so a CI build on a tag (GitHub Actions sets CI) never uploads to a release by itself;
+// the release workflow attaches the exe explicitly.
+build({ targets: Platform.WINDOWS.createTarget(['nsis'], Arch.x64), config: config, projectDir: path.join(__dirname, '..'), publish: 'never' })
   .then((out) => { console.log(out.join('\n')); })
   .catch((e) => { console.error(e); process.exit(1); });
