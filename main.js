@@ -74,6 +74,17 @@ const physWatcher = new PhysicalKeyWatcher({
   },
 });
 injector.setInjectionListener((ids) => physWatcher.noteInjected(ids));
+// macOS: nut-js types characters as Unicode events, and the keyboard hook reports each of those as keycode 30
+// ('a') whatever the character. Also expect that echo, so our own injected keys are not counted a second time
+// (as an extra 'a') in the suggestion strip's tracked word.
+if (process.platform === 'darwin') {
+  const noteReal = physWatcher.noteInjected.bind(physWatcher);
+  injector.setInjectionListener((ids) => {
+    const list = Array.isArray(ids) ? ids : [];
+    const echoes = list.filter((id) => id !== 'shift' && String(id).indexOf('mod:') !== 0).map(() => 'char:a');
+    noteReal(list.concat(echoes));
+  });
+}
 
 // macOS Input Monitoring permission (needed to hear the physical keyboard), checked with IOHIDCheckAccess
 // through the system swift interpreter. Returns 'granted' | 'denied' | 'unknown' | 'n/a'. Never requests or bypasses it.
@@ -587,6 +598,9 @@ async function completeSuggestion(plan) {
       if (fgTracker && fgTracker.last()) target = fgTracker.last();
     } else if (process.platform !== 'linux') {
       target = await frontApp.capture().catch(() => null); // Typing mode: the keyboard never takes focus, so this is the app
+      // macOS: a real click on a suggestion can make the keyboard the active app for a moment; then use the
+      // tracked typing target instead of failing with "No window to type into".
+      if (!target && process.platform === 'darwin' && lastTargetEntry && lastTargetEntry.pid !== process.pid) target = lastTargetEntry;
     }
     const prep = await SEND.prepare({
       session: session, frontApp: frontApp, target: target, hookRunning: hookRunning(), heldModifiers: heldMods,
@@ -717,12 +731,29 @@ function registerIpc() {
     await injector.shortcut('paste', process.platform);
     return true;
   });
+
+// macOS, Typing mode: a real mouse click on the keyboard can make the keyboard app active for a moment, and a key
+// injected during that moment lands in the keyboard instead of the app being typed into. Before injecting, give
+// activation back to the typing target and wait (briefly) until the keyboard is no longer the active app.
+async function ensureTargetActive() {
+  if (process.platform !== 'darwin' || activeMode || sending) return;
+  const back = lastTargetEntry && lastTargetEntry.pid && lastTargetEntry.pid !== process.pid ? lastTargetEntry : null;
+  if (!back) return;
+  for (let i = 0; i < 12; i++) {
+    const fr = await frontApp.capture().catch(() => null);
+    if (fr) return; // another app is in front (capture returns null when the keyboard itself is)
+    await frontApp.restore(back).catch(() => {});
+    await sleep(40);
+  }
+}
   ipcMain.handle('key:type', async (_e, text, mods, shift) => {
+    await ensureTargetActive();
     // Windows/Linux: an OS Caps Lock that is on flips the case of the letters the injector types (see applyCapsLock).
     const osCaps = process.platform !== 'darwin' && !!(lockMonitor.state() || {}).caps;
     await injector.typeText(text, mods, !!shift, osCaps);
   });
   ipcMain.handle('key:tap', async (_e, name, mods, shift) => {
+    await ensureTargetActive();
     name = String(name);
     const lockOf = { NumLock: 'num', CapsLock: 'caps', ScrollLock: 'scroll' }[name];
     if (process.platform === 'darwin' && name === 'CapsLock') {
@@ -740,7 +771,7 @@ function registerIpc() {
     await injector.tapKey(name, mods, !!shift);
   });
   ipcMain.handle('locks:get', () => lockMonitor.state());
-  ipcMain.handle('key:shortcut', async (_e, action) => { await injector.shortcut(action, process.platform); });
+  ipcMain.handle('key:shortcut', async (_e, action) => { await ensureTargetActive(); await injector.shortcut(action, process.platform); });
   ipcMain.handle('phys:status', async () => ({ enabled: physOn, running: physWatcher.started, error: physWatcher.error, inputMonitoring: await inputMonitoringStatus(), platform: process.platform }));
   ipcMain.handle('phys:toggle', (_e, on) => {
     physOn = !!on;
@@ -1091,7 +1122,10 @@ async function setActiveMode(on) {
   if (!win || win.isDestroyed() || on === activeMode) return activeMode;
   if (on) {
     // Remember the app in front before the keyboard takes focus, so Send can type into it.
-    const fr = await frontApp.capture().catch(() => null);
+    let fr = await frontApp.capture().catch(() => null);
+    // macOS: a real click on the Type to: switch can make the keyboard the active app before this runs, so the
+    // capture above finds no other app. The tracked typing target is then the app to come back to.
+    if (!fr && process.platform === 'darwin' && lastTargetEntry && lastTargetEntry.pid !== process.pid) fr = lastTargetEntry;
     if (fr) prevFront = fr;
     if (!win || win.isDestroyed() || activeMode) return activeMode;
     if (fgTracker) fgTracker.start(fr || null); // follow the window the user picks from here on
@@ -1202,6 +1236,23 @@ app.whenReady().then(() => {
 
 // Clicking the Dock icon (macOS) or launching the app again shows the keyboard.
 app.on('activate', () => showKeyboard());
+// macOS: a click on the keyboard can still make it the active app, although in Typing mode its panel is not
+// focusable. Keys injected afterwards would then go to the keyboard itself instead of the app being typed into.
+// So in Typing mode, when the keyboard becomes the active app, give activation straight back to the app that was
+// in front (the tracked typing target).
+if (process.platform === 'darwin') {
+  app.on('did-become-active', () => {
+    if (activeMode || sending || quitting || shotDir) return;
+    const back = lastTargetEntry && lastTargetEntry.pid && lastTargetEntry.pid !== process.pid ? lastTargetEntry : null;
+    if (!back) return;
+    // Clicking the Type to: switch turns Active mode on, and then the keyboard should keep focus: only hand
+    // activation back while still in Typing mode, checked again just before restoring.
+    setTimeout(() => {
+      if (activeMode || sending || quitting) return;
+      frontApp.restore(back).catch(() => {});
+    }, 150);
+  });
+}
 
 app.on('before-quit', () => { quitting = true; if (fgTracker) fgTracker.stop(); });
 
