@@ -576,55 +576,50 @@ async function checkTargetChanged() {
 }
 setInterval(() => { checkTargetChanged().catch(() => {}); }, 1000);
 
-// Tapping a suggestion while the editor is closed: type the rest of the word plus a space into the app, through
-// the same safe path as Send (injection lock, modifiers released, target brought to the front and checked).
-// Unlike Send it does not change Active/Typing mode. plan: { backspaces, text }.
+// macOS, Typing mode: a real mouse click on the keyboard can make the keyboard app active for a moment, and a key
+// injected during that moment lands in the keyboard instead of the app being typed into. Before injecting, give
+// activation back to the typing target and wait (briefly) until the keyboard is no longer the active app.
+async function ensureTargetActive() {
+  if (process.platform !== 'darwin' || activeMode || sending) return;
+  const back = lastTargetEntry && lastTargetEntry.pid && lastTargetEntry.pid !== process.pid ? lastTargetEntry : null;
+  if (!back) return;
+  for (let i = 0; i < 12; i++) {
+    const fr = await frontApp.capture().catch(() => null);
+    if (fr) return; // another app is in front (capture returns null when the keyboard itself is)
+    await frontApp.restore(back).catch(() => {});
+    await sleep(40);
+  }
+}
+
+// Tapping a suggestion while the editor is closed: type the rest of the word plus a space into the app
+// through the normal serialized injector queue (injector.typeBatch), so mouse clicks on subsequent keys
+// queue cleanly behind it instead of failing with "Send is typing", and without spawning focus helpers
+// when the target app already has focus in Typing mode. plan: { backspaces, text }.
 async function completeSuggestion(plan) {
   if (sending) return { ok: false, error: 'Send is typing' };
   plan = plan || {};
   const backspaces = Math.max(0, Math.min(60, Math.floor(Number(plan.backspaces) || 0)));
   const text = String(plan.text == null ? '' : plan.text).slice(0, 80);
   if (!text && !backspaces) return { ok: false, error: 'Nothing to type' };
-  sending = true;
-  sendCancel = false;
-  let session = null;
-  const hookRunning = () => physWatcher.started;
-  const heldMods = () => physWatcher.heldModifiers();
   try {
-    session = await injector.beginSend();
-    let target = null;
+    if (win && !win.isDestroyed()) win.webContents.send('mods:clear');
     if (activeMode) {
-      target = prevFront;
-      if (fgTracker && fgTracker.last()) target = fgTracker.last();
-    } else if (process.platform !== 'linux') {
-      target = await frontApp.capture().catch(() => null); // Typing mode: the keyboard never takes focus, so this is the app
-      // macOS: a real click on a suggestion can make the keyboard the active app for a moment; then use the
-      // tracked typing target instead of failing with "No window to type into".
-      if (!target && process.platform === 'darwin' && lastTargetEntry && lastTargetEntry.pid !== process.pid) target = lastTargetEntry;
+      let target = (fgTracker && fgTracker.last()) || prevFront || (lastTargetEntry && lastTargetEntry.pid !== process.pid ? lastTargetEntry : null);
+      if (!target && process.platform !== 'linux') target = await frontApp.capture().catch(() => null);
+      if (!target && process.platform !== 'linux') return { ok: false, error: 'No window to type into. Click the app you want first.' };
+      if (target) {
+        const focused = await frontApp.focus(target, { sleep: sleep });
+        if (!focused) return { ok: false, error: 'Could not bring the target window to the front, so nothing was typed.' };
+      }
+    } else if (process.platform === 'darwin') {
+      await ensureTargetActive();
     }
-    const prep = await SEND.prepare({
-      session: session, frontApp: frontApp, target: target, hookRunning: hookRunning(), heldModifiers: heldMods,
-      sleep: sleep, platform: process.platform,
-      clearSticky: () => { if (win && !win.isDestroyed()) win.webContents.send('mods:clear'); },
-    });
-    if (!prep.ok) return { ok: false, error: prep.error };
-    await sleep(120);
+    const held = physWatcher.started ? physWatcher.heldModifiers() : [];
     const osCaps = process.platform !== 'darwin' && !!(lockMonitor.state() || {}).caps;
-    const typer = SEND.guardedDeps({ session: session, hookRunning: hookRunning(), heldModifiers: heldMods, caps: osCaps });
-    for (let i = 0; i < backspaces; i++) { await typer.tapKey('Backspace'); await sleep(15); }
-    for (const ch of Array.from(text)) {
-      if (ch === '\n') await typer.tapKey('Enter'); else await typer.typeText(ch);
-      await sleep(12);
-    }
+    await injector.typeBatch({ backspaces: backspaces, text: text, caps: osCaps, releaseMods: held });
     return { ok: true };
   } catch (e) {
     return { ok: false, error: String(e && e.message ? e.message : e) };
-  } finally {
-    if (session) {
-      try { await session.releaseModifiers(hookRunning() ? heldMods() : 'all'); } catch (e) { /* ignore */ }
-      session.end();
-    }
-    sending = false;
   }
 }
 
@@ -732,20 +727,6 @@ function registerIpc() {
     return true;
   });
 
-// macOS, Typing mode: a real mouse click on the keyboard can make the keyboard app active for a moment, and a key
-// injected during that moment lands in the keyboard instead of the app being typed into. Before injecting, give
-// activation back to the typing target and wait (briefly) until the keyboard is no longer the active app.
-async function ensureTargetActive() {
-  if (process.platform !== 'darwin' || activeMode || sending) return;
-  const back = lastTargetEntry && lastTargetEntry.pid && lastTargetEntry.pid !== process.pid ? lastTargetEntry : null;
-  if (!back) return;
-  for (let i = 0; i < 12; i++) {
-    const fr = await frontApp.capture().catch(() => null);
-    if (fr) return; // another app is in front (capture returns null when the keyboard itself is)
-    await frontApp.restore(back).catch(() => {});
-    await sleep(40);
-  }
-}
   ipcMain.handle('key:type', async (_e, text, mods, shift) => {
     await ensureTargetActive();
     // Windows/Linux: an OS Caps Lock that is on flips the case of the letters the injector types (see applyCapsLock).
