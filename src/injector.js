@@ -20,6 +20,9 @@ function load() {
   try {
     nut = require('@nut-tree-fork/nut-js');
     nut.keyboard.config.autoDelayMs = 5;
+    if (nut.providerRegistry && nut.providerRegistry.hasKeyboard()) {
+      nut.providerRegistry.getKeyboard().setKeyboardDelay(0);
+    }
   } catch (e) {
     loadError = e;
   }
@@ -178,5 +181,54 @@ function isSending() { return !!sendToken; }
 // Tests only: use a stand-in for nut-js.
 function setNutForTests(fake) { nut = fake; loadError = null; sendToken = null; chain = Promise.resolve(); pressedByUs.clear(); }
 
-module.exports = { typeText, tapKey, shortcut, status, setInjectionListener, applyCapsLock, releaseModifiers, beginSend, isSending, ALL_MODS, setNutForTests };
+// Fast, atomic word-completion / multi-character injection on the normal serialized queue.
+// Runs in FIFO order with mouse key clicks (never sets sendToken, so subsequent key clicks queue cleanly
+// instead of failing with "Send is typing"), while still being blocked if Editor Send is actively running.
+function typeBatch(opts) {
+  opts = opts || {};
+  const backspaces = Math.max(0, Math.floor(Number(opts.backspaces) || 0));
+  const rawText = String(opts.text == null ? '' : opts.text);
+  const caps = !!opts.caps;
+  const extraMods = Array.isArray(opts.releaseMods) ? opts.releaseMods : [];
+  return enqueue(async function () {
+    if (!load()) throw loadError;
+    const toRelease = Array.from(new Set(Array.from(pressedByUs).concat(extraMods)))
+      .filter(function (n) { return nut.Key[n] !== undefined; })
+      .map(resolveKey);
+    if (toRelease.length) {
+      await nut.keyboard.releaseKey(...toRelease);
+      pressedByUs.clear();
+    }
+    const kp = nut.providerRegistry && nut.providerRegistry.hasKeyboard && nut.providerRegistry.hasKeyboard()
+      ? nut.providerRegistry.getKeyboard()
+      : null;
+    if (backspaces > 0) {
+      const bs = resolveKey('Backspace');
+      for (let i = 0; i < backspaces; i++) {
+        noteInjected([KC.idForName('Backspace')]);
+        if (kp) await kp.click(bs); else await nut.keyboard.type(bs);
+      }
+    }
+    if (rawText) {
+      const text = applyCapsLock(rawText, caps);
+      const lines = text.split('\n');
+      const enter = lines.length > 1 ? resolveKey('Enter') : null;
+      for (let i = 0; i < lines.length; i++) {
+        const seg = lines[i];
+        if (seg) {
+          const ids = [];
+          for (const ch of Array.from(seg)) ids.push(...KC.idsForChar(ch));
+          noteInjected(ids);
+          if (kp) await kp.type(seg); else await nut.keyboard.type(seg);
+        }
+        if (i < lines.length - 1) {
+          noteInjected([KC.idForName('Enter')]);
+          if (kp) await kp.click(enter); else await nut.keyboard.type(enter);
+        }
+      }
+    }
+  });
+}
+
+module.exports = { typeText, tapKey, typeBatch, shortcut, status, setInjectionListener, applyCapsLock, releaseModifiers, beginSend, isSending, ALL_MODS, setNutForTests };
 

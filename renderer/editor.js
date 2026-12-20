@@ -14,7 +14,7 @@
   // Since 1.2.4 the suggestion strip sits above the keys and is always shown. With the editor closed it follows the
   // word typed with the keyboard's keys into the other app (live); with the editor open it serves the editor.
   var live = TW ? TW.create() : { text: '' };
-  var liveDismissed = false, completing = false, pwOpen = false;
+  var liveDismissed = false, completing = 0, pwOpen = false;
   var st = EM.create(safeGet(LS_TEXT) || '');
   var undo = new EM.History(200);
   var open = false, active = false, sending = false, calcHidden = false, sendInfo = null;
@@ -174,18 +174,27 @@
     sugEl.scrollLeft = 0;
     sugBar.classList.add('for-app');
   }
+  var liveSeq = 0;
   function acceptLive(word) {
-    if (forEditor() || completing || sending || !word) return;
+    if (forEditor() || sending || !word) return;
     var plan = TW.completion(live, word);
-    completing = true;
+    var before = live;
+    var seq = ++liveSeq;
+    // Apply optimistically so any mouse key clicked immediately after queues after the completed word.
+    live = TW.applyCompletion(live, word);
+    liveDismissed = false;
+    completing++;
     sugEl.innerHTML = '';
     window.osk.suggestComplete(plan).then(function (r) {
-      completing = false;
-      if (r && r.ok) { live = TW.applyCompletion(live, word); liveDismissed = false; }
-      else if (r && r.error) notifyLive('Suggestion not typed: ' + r.error);
+      completing = Math.max(0, completing - 1);
+      if (!r || !r.ok) {
+        if (liveSeq === seq) live = before;
+        if (r && r.error) notifyLive('Suggestion not typed: ' + r.error);
+      }
       schedule();
     }, function (e) {
-      completing = false;
+      completing = Math.max(0, completing - 1);
+      if (liveSeq === seq) live = before;
       notifyLive('Suggestion not typed: ' + (e && e.message ? e.message : e));
       schedule();
     });
@@ -197,7 +206,7 @@
     notifyLive.t = setTimeout(function () { n.hidden = true; }, 5000);
   }
   function liveChanged() { if (!forEditor()) schedule(); }
-  function liveReset() { live = TW.create(); liveDismissed = false; liveChanged(); }
+  function liveReset() { liveSeq++; live = TW.create(); liveDismissed = false; liveChanged(); }
   function updateBarVisibility() { sugBar.hidden = calcHidden || pwOpen; }
 
   // ---------- editing ----------
@@ -386,14 +395,14 @@
       mods = mods || [];
       if (mods.length) { liveReset(); return; } // a shortcut changes the text unseen
       if (/[A-Za-z]/.test(ch)) liveDismissed = false;
-      live = TW.char(live, ch); liveChanged();
+      liveSeq++; live = TW.char(live, ch); liveChanged();
     },
     liveTap: function (name, mods) {
       mods = mods || [];
       if (mods.length && name !== 'Backspace') { liveReset(); return; }
-      live = TW.key(live, name); liveChanged();
+      liveSeq++; live = TW.key(live, name); liveChanged();
     },
-    livePhysical: function (id, mods) { live = TW.physical(live, id, mods); liveChanged(); },
+    livePhysical: function (id, mods) { liveSeq++; live = TW.physical(live, id, mods); liveChanged(); },
     liveReset: liveReset,
     liveText: function () { return live.text; },
     state: function () { return { text: st.text, anchor: st.anchor, focus: st.focus, open: open, active: active, sending: sending }; },

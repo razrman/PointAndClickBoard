@@ -96,6 +96,8 @@ function createFrontApp(deps) {
     o = o || {};
     const sleep = o.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
     const tries = o.tries || 3;
+    const current = await capture();
+    if (sameTarget(entry, current)) return true;
     for (let i = 0; i < tries; i++) {
       const ok = await restore(entry);
       await sleep(120);
